@@ -13,6 +13,9 @@ import { createEventsRouter } from './routes/events.js';
 import { createAuthRouter, sessionCookieOptions } from './routes/auth.js';
 import { createParticipantRouter } from './routes/participant.js';
 import { createProfileRouter } from './routes/profile.js';
+import { createOrganizerRouter } from './routes/organizer.js';
+import { createAdminRouter } from './routes/admin.js';
+import { createJudgeRouter } from './routes/judge.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_CLIENT_DIST = path.resolve(__dirname, '../../client/dist');
@@ -90,6 +93,9 @@ export function createApp(config, options = {}) {
   app.use('/api/auth', createAuthRouter({ config }));
   app.use('/api/participant', createParticipantRouter({ profileId: config.profileId }));
   app.use('/api/profile', createProfileRouter());
+  app.use('/api/organizer', createOrganizerRouter({ profileId: config.profileId }));
+  app.use('/api/admin', createAdminRouter({ config }));
+  app.use('/api/judge', createJudgeRouter());
 
   // Unknown API routes return JSON, never the SPA HTML.
   app.use('/api', (_req, res) => {

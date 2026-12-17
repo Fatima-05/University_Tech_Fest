@@ -62,10 +62,11 @@ export function parsePublicEventsQuery(query = {}) {
 export async function listPublicEvents(config, rawQuery) {
   const params = parsePublicEventsQuery(rawQuery);
   // Only published records are ever loaded for public listings.
-  const published = await Event.find({ published: true }).lean();
-  const filtered = filterPublicEvents(published, config.clockAt, params);
-  const sorted = sortPublicEvents(filtered, config.clockAt, params.sort);
-  const paged = paginate(sorted, params.page, PAGE_SIZE);
+  const allEvents = await Event.find({ published: true }).lean();
+  const { search, format, state, sort, page } = params;
+  const filtered = filterPublicEvents(allEvents, config.clockAt, { search, format, state });
+  const sorted = sortPublicEvents(filtered, config.clockAt, sort);
+  const paged = paginate(sorted, page, PAGE_SIZE);
 
   return {
     items: paged.items.map((event) => toEventSummary(event, config.clockAt)),

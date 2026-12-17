@@ -1,6 +1,6 @@
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { roleHome } from '../lib/format.js';
+import { roleHome, roleHomeLabel } from '../lib/format.js';
 import { PageLoader } from './PageLoader.jsx';
 
 function AccessDenied({ user }) {
@@ -16,7 +16,7 @@ function AccessDenied({ user }) {
         <p>Your account does not have permission to view this page.</p>
         <div className="button-row">
           <Link to={destination} className="btn btn-primary">
-            {destination === '/' ? 'Back to Home' : 'Go to Participant Dashboard'}
+            {destination === '/' ? 'Back to Home' : `Go to ${roleHomeLabel(user?.role)}`}
           </Link>
           <Link to="/events" className="btn btn-outline">
             Browse Events

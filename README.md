@@ -1,27 +1,26 @@
 # University Technology Festival
 
-A MERN (MongoDB, Express, React, Node.js) web application for a three-day University Technology Festival. The repository is being built in modules; **Module 1 (Public + Participant)** is complete.
+A MERN (MongoDB, Express, React, Node.js) web application for a three-day University Technology Festival. **Task 1 is complete** across the public, participant, organizer, administrator and judge roles.
 
-| Area | Status |
-| --- | --- |
-| Public: Home, Events, Event Details | Complete |
-| Participant: Register, Sign In, Participant Dashboard, My Profile, Sign Out | Complete |
-| Backend: Express API, MongoDB models, session auth, seed script, tests | Complete |
-| Organizer (Create Event, Publish/Unpublish and related screens) | Planned for Module 2 |
-| Administrator (clock, festival setup, user management) and Judge view | Planned for Module 2 |
+- **Live deployment (Vercel Services):** https://universitytechfest.vercel.app/
+- **Profile ID:** `P12`
+- **Stack:** Node.js 22, Express 5, Mongoose 9, MongoDB Atlas, `express-session` + `connect-mongo`, `bcryptjs`, `helmet`, `dotenv`; React 19, React Router 7, Vite 8, plain CSS.
 
-> **Placeholders to replace before deployment:** `MONGODB_URI` (MongoDB Atlas), `PROFILE_ID` (currently falls back to `P12`), `SESSION_SECRET`. The seed organizer/participant passwords are also read from environment variables.
+The repository uses npm workspaces: `server` (API) and `client` (React SPA).
 
 ---
 
-## 1. Tech stack
+## 1. Access roles at a glance
 
-- **Backend:** Node.js 22, Express 5, Mongoose 9, `express-session` + `connect-mongo` (sessions stored in MongoDB), `bcryptjs`, `helmet`, `dotenv`.
-- **Frontend:** React 19, React Router 7, Vite 8, plain CSS (no UI framework or state library).
-- **Deployment:** one Render Web Service (Node) serving both the JSON API and the built React SPA from `client/dist`. Database on MongoDB Atlas (M0, Singapore region).
-- **Tests:** Node's built-in test runner, `supertest`, and `mongodb-memory-server` for API integration tests.
+| Role | Landing route | Screens / capabilities |
+| --- | --- | --- |
+| Public visitor | `/` | Home, Events, Event Details, Sign In, Register |
+| Participant | `/participant` | Participant Dashboard, My Profile; edit name/university |
+| Organizer | `/organizer` | Organizer Dashboard, Manage Events, create/edit/publish/unpublish owned events |
+| Administrator | `/admin` | Admin Dashboard (festival settings, Advance Clock, account and event totals), Users (create/search/filter accounts) |
+| Judge | `/judge` | Judge identity view only; no organizer or admin privileges |
 
-The repository uses npm workspaces: `server` (API) and `client` (React SPA).
+Every navigation menu includes **Home** and **Events**, role-specific destinations after sign-in, and **Sign Out**. Signed-out visitors also see **Register** and **Sign In**.
 
 ---
 
@@ -41,10 +40,10 @@ Edit `.env` and fill in at least:
 | --- | --- |
 | `MONGODB_URI` | MongoDB Atlas connection string **including the database name**, e.g. `mongodb+srv://user:pass@cluster0.xxxxx.mongodb.net/university-technology-festival?retryWrites=true&w=majority` |
 | `SESSION_SECRET` | Long random string used to sign the session cookie |
-| `PROFILE_ID` | Value displayed as the festival Profile ID on the Home page and dashboards |
+| `PROFILE_ID` | Festival Profile ID displayed on Home and dashboards (`P12` for this assignment) |
 | `PORT` | Local API port (default `5000`) |
 
-`NODE_ENV` is set automatically to `production` by Render; leave it as `development` locally.
+Never commit `.env`, database credentials or account passwords.
 
 ### Seed the database
 
@@ -52,16 +51,26 @@ Edit `.env` and fill in at least:
 npm run seed
 ```
 
-The seed script is idempotent: it keeps an existing festival configuration, upserts users by normalized email, and upserts events by immutable code. It reads optional `SEED_*` variables from `.env` (see `.env.example`):
+The seed script is idempotent: it keeps an existing festival configuration, upserts users by normalized email, and upserts events by immutable code. It reads optional `SEED_*` variables from `.env` (documented in `.env.example`):
 
-- `SEED_TITLE`, `SEED_CLOCK`, `SEED_FIRST_DATE` — festival title, stored clock, and first date. If omitted, the clock is the current Pakistan time rounded down to the minute and the festival starts 14 days later.
-- `SEED_PARTICIPANT_*` — optional demo participant account for testing.
-- `SEED_ORGANIZER_1_*`, `SEED_ORGANIZER_2_*` — two organizers who own the seeded events. If a password is omitted, a random unusable password is generated.
-- `SEED_RESET=true` — **deletes all events, users, festival configuration and sessions** before seeding. Never use this on the live database unless you intend to wipe it.
+- `SEED_TITLE`, `SEED_CLOCK`, `SEED_FIRST_DATE` — festival title, stored clock and first date, interpreted in Pakistan time (`YYYY-MM-DDTHH:mm`). If omitted, the clock is the current Pakistan time rounded down to the minute and the festival starts 14 days later (matching the required at-least-7-days lead time).
+- `SEED_PARTICIPANT_*` — optional participant test account (name, email, password, university, division).
+- `SEED_ADMIN_*`, `SEED_JUDGE_*`, `SEED_ORGANIZER_1_*`, `SEED_ORGANIZER_2_*` — seeded accounts and their passwords. If a password is omitted, a random unusable password is generated, so set passwords in `.env` when you need test access.
+- `SEED_RESET=true` — **deletes all events, users, festival configuration and sessions** before seeding. Use only when you intentionally want a clean database.
 
-The seed creates 11 published events (workshops and competitions) that cover all three public states (Closed, Upcoming, Open) relative to the stored clock, with closing times strictly before midnight on the first festival date. With `SEED_CLOCK=2026-12-20T10:00` and `SEED_FIRST_DATE=2027-01-03`, the expected closed / open / upcoming sets are `CLS101, CLS102, CMP201, CMP202` / `OPN301, CMP401, CMP402` / `UPP501, CMP601, CMP602, UPP701`.
+With `SEED_CLOCK=2026-12-20T10:00` and `SEED_FIRST_DATE=2027-01-03`, the seed creates:
 
-> Seeding an existing festival keeps its original clock and first date. If the new generated event closing times no longer fit before the first date, the seed stops with a message; set a later `SEED_FIRST_DATE` or use `SEED_RESET=true`.
+- **11 published events** covering both formats and all three public states:
+  - Closed: `CLS101`, `CLS102`, `CMP201`, `CMP202`
+  - Open: `OPN301`, `CMP401`, `CMP402`
+  - Upcoming: `UPP501`, `CMP601`, `CMP602`, `UPP701`
+- **2 draft events** (`DRF801`, `DRF802`) — one owned by each organizer — visible only to their owner and the administrator.
+- **1 administrator, 1 judge and 2 organizers** (plus a participant if `SEED_PARTICIPANT_*` are set).
+- All closing times are strictly before 00:00 PKT on the first festival date, and same-fee published competitions satisfy the two-open-window limit.
+
+The seed also sets the festival dates locked because published events exist.
+
+> Seeding an existing festival keeps its original clock and first date. If the generated event closing times no longer fit before that first date, the seed stops with a message; set a later `SEED_FIRST_DATE` or use `SEED_RESET=true`.
 
 ### Run locally
 
@@ -79,7 +88,7 @@ npm run build
 npm start
 ```
 
-Then open http://localhost:5000. Express serves the built SPA and falls back to `index.html` for client-side routes such as `/events/CMP401`.
+Then open http://localhost:5000. Express serves the built SPA and falls back to `index.html` for client-side routes such as `/events/CMP401`, `/organizer/events`, `/admin/users` or `/judge`.
 
 ### Scripts
 
@@ -90,213 +99,202 @@ Then open http://localhost:5000. Express serves the built SPA and falls back to 
 | `npm run build` | Build the React app into `client/dist` |
 | `npm start` | Start the production Express server (`PORT`, default `5000`) |
 | `npm run seed` | Seed/update users, festival configuration and events |
-| `npm test` | Run all server tests |
+| `npm test` | Run all unit and API tests |
 | `npm run test:unit` | Fast unit tests for time and event rules |
-| `npm run test:api` | API integration tests against an in-memory MongoDB |
+| `npm run test:api` | API integration tests (`api.test.js` + `task1.test.js`) against an in-memory MongoDB |
 
-`npm run test:api` downloads a MongoDB binary on first run (cached in the user profile), so the first run takes longer. The repository's `.npmrc` sets `ignore-scripts=true` so that this dev-only binary is **not** downloaded during `npm install` or on hosting builds; it is fetched lazily only when the API tests actually run.
+`npm run test:api` uses `mongodb-memory-server`, cached in the user profile after first use. The repository's `.npmrc` sets `ignore-scripts=true` so this dev-only binary is never downloaded during `npm install` or hosting builds.
 
 ---
 
 ## 3. Screens and routes
 
-| Screen (`<h1>` text) | Route | Access |
+| # | Screen heading (`<h1>`) | Route | Access |
+| --- | --- | --- | --- |
+| 01 | Home | `/` | Public |
+| 02 | Events | `/events` | Public |
+| 03 | Event Details | `/events/:code` | Public; unpublished drafts only owner organizer or admin |
+| 04 | Sign In | `/signin` | Public |
+| 05 | Register | `/register` | Public (always creates a participant) |
+| 06 | Participant Dashboard | `/participant` | Participant only |
+| 07 | My Profile | `/profile` | Participant only |
+| 08 | Organizer Dashboard | `/organizer` | Organizer only |
+| 09 | Manage Events | `/organizer/events` | Organizer only |
+| 10 | Admin Dashboard | `/admin` | Admin only |
+| 11 | Users | `/admin/users` | Admin only |
+| — | Judge | `/judge` | Judge only (identity landing view) |
+| — | Manage Events — Create/Edit | `/organizer/events/new`, `/organizer/events/:code/edit` | Organizer only (owned events) |
+| — | Page Not Found | any other path | Public |
+
+### Navigation and refresh behaviour
+
+- Every menu contains **Home** and **Events**.
+- Signed-out menu: Home, Events, Register, Sign In.
+- Participant: Home, Events, Participant Dashboard, My Profile, Sign Out.
+- Organizer: Home, Events, Organizer Dashboard, Manage Events, Sign Out.
+- Administrator: Home, Events, Admin Dashboard, Users, Sign Out.
+- Judge: Home, Events, Judge, Sign Out.
+- All views and filters are URL-driven so refreshing the browser preserves the current view (including `/events?...`, `/organizer/events?search=...`, `/admin/users?search=...&role=...` and edit routes).
+- On narrow/mobile screens the navigation collapses behind a hamburger button; cards and forms reflow to one column.
+
+### Public and participant screens
+
+- **Home** shows the festival title, three-day date range, Profile ID, stored festival clock, total number of published events, and the next three registration deadlines (published events closing strictly after the clock, earliest closing first, ties by code descending), with links to Event Details and **Browse Events**, **Register** and **Sign In** actions.
+- **Events** supports debounced title search, Format and State filters, sorting and pagination. All filter/search/sort changes reset to page 1. **Clear Filters** restores the full catalog. Page size is fixed at 6 and the total count is shown before pagination. Event cards show code, title, format, entry fee, closing time and state.
+- **Event Details** shows event code, title, description, format, capacity (`N entries`), entry fee, organizer name, opening and closing times in PKT, and the current registration state. Drafts show a private-draft note.
+- **Sign In** signs in with email and password, preserves the server-side session across refreshes, and lands each role on its own dashboard (or returns to the originally requested protected path when safe).
+- **Register** collects name, email, password, university and academic division (A/B/C). It creates a **participant only**, does not auto-sign-in, and redirects to Sign In with a confirmation notice and the email prefilled.
+- **Participant Dashboard** shows the stored festival clock, festival dates, Profile ID, personal details and all published events currently **Open**, with a link to **My Profile**.
+- **My Profile** lets a participant edit **Name** and **University** only. Email and academic division are read-only and the API rejects any attempt to change them or any other field.
+
+### Organizer screens
+
+- **Organizer Dashboard** shows the stored festival clock, owns-event counts by state including **Draft**, and actions **Create Event** and **Manage Events**.
+- **Manage Events** lists only the signed-in organizer's own events, including drafts. Search matches owned event title or code (trimmed, case-insensitive, stored in the URL). It shows Draft/Upcoming/Open/Closed counts, a **Create Event** action, an **Edit** link per event, and **Publish** / **Unpublish** buttons. Rejected actions show the server's reason without changing stored data.
+- **Create Event / Edit Event** (reached from Manage Events) validates all fields, keeps the code immutable when editing, and labels the primary action **Create Event** or **Save**. After a published event has opened, the form locks format, capacity, fee, opening and closing, and only sends title/description changes.
+
+### Administrator screens
+
+- **Admin Dashboard** shows the stored festival clock, dates label, Profile ID and dates-lock state; festival settings (title, first date — first date disabled once locked); an **Advance Clock** form; festival-wide event totals by state (including drafts); account totals by role; a **Create User** shortcut; and a list of drafts with links to Event Details.
+- **Users** contains a **Create User** form (role Organizer or Judge only) and the account directory with search by name or email, role filter, **Clear Filters**, match count and role totals. Passwords are never returned by the API or displayed.
+
+### Judge screen
+
+- **Judge** (`/judge`) shows the judge's own account identity (name, email, role) and explains that organizer, admin and participant tools are unavailable. Judge accounts are denied organizer/admin/participant APIs (`403`) and protected routes show an Access Denied panel with the role's own dashboard link.
+
+Access control is enforced on the server for every request; client route guards are only a convenience. Anonymous calls to protected APIs return `401`; signed-in users with the wrong role receive `403`.
+
+---
+
+## 4. Festival rules
+
+### Time and festival calendar
+
+- All festival and event times are stored as UTC instants normalized to whole minutes and displayed in **Pakistan Standard Time (Asia/Karachi, UTC+5)**; labels use minute precision, e.g. `20 Dec 2026, 10:00 PKT`. Pakistan has no daylight saving, so a fixed +05:00 offset is exact.
+- Date-time inputs without an offset (`YYYY-MM-DDTHH:mm`) are interpreted as Pakistan local time. ISO strings with `Z` or an explicit offset are also accepted. Non-zero seconds/milliseconds are rejected.
+- The **festival clock is stored data**, never the real system time. It changes only when an administrator submits a strictly later minute via **Advance Clock**. Equal, earlier, malformed or sub-minute values are rejected. One advance may cross multiple opening/closing boundaries and updates all states on the next request.
+- The festival spans **three consecutive Pakistan calendar days** starting at `firstDate` (00:00 PKT). All event closing times must be strictly before 00:00 PKT on the first festival date.
+- Administrators can edit the festival title at any time. Changing the first date is rejected if it would invalidate any existing event's closing time. The **first successful publication permanently locks the festival dates**; later unpublishing does not unlock them.
+
+### Event records and states
+
+- Event code matches `^[A-Z0-9]+$`, is unique, and is immutable after creation.
+- Required fields: non-blank title (max 200) and description (max 5000), format `Workshop` or `Competition`, capacity integer 1–30, entry fee integer 0–4500 (PKR), opening and closing times with `opening < closing < first festival date 00:00`.
+- New events are always saved as **drafts** regardless of payload. Only the owner organizer may edit, publish or unpublish an event; another organizer or an administrator receives `403`. Drafts are visible only to their owner and the administrator; they never appear in public listings, Home counts/deadlines or participant open events.
+- Derived states for published events using half-open windows `[opening, closing)`:
+  - `Upcoming`: `clock < opening`
+  - `Open`: `opening <= clock < closing`
+  - `Closed`: `clock >= closing`
+  - `Draft`: not published
+- **Publish** and **Unpublish** are allowed only before the event's opening time. A draft whose opening has passed cannot be published, and a published event that has opened cannot be unpublished.
+- Drafts may always be edited/rescheduled. After a published event opens, only its **title** and **description** remain editable; changing format, capacity, fee or times is rejected.
+- **Same-fee competition limit:** among published `Competition` events sharing the same fee, at most **two** registration windows may be open at any instant across the full calendar. Windows are half-open `[opening, closing)`, so windows touching at an endpoint do not overlap. Workshops are exempt. Publishing or editing a published competition that would exceed the limit is rejected and leaves the stored record and all derived counts unchanged. Unpublishing releases the slot.
+- No event delete, booking, payment or email verification features exist.
+
+### Catalog ordering and filtering
+
+- **Default order:** grouped `Closed → Upcoming → Open`; within each group closing time earliest first, ties by code **descending as plain text**.
+- An explicit fee or closing sort (`fee_asc`, `fee_desc`, `closing_asc`, `closing_desc`) replaces the state grouping entirely; ties still use code descending.
+- **Search:** trimmed, case-insensitive literal substring match on the event **title** only. Search combines with Format and State filters.
+- **Pagination:** 6 events per page; the total is counted before pagination. Out-of-range pages return an empty `items` array with true totals. Invalid `format`, `state`, `sort` or `page` values return `400`.
+- **Home deadlines:** published events with `closing > clock`, earliest closing first, ties by code descending, first 3.
+
+### Accounts and security
+
+- Emails are trimmed and lowercased and must be unique across **all** roles (participant, organizer, judge, admin).
+- Public `/api/auth/register` creates participant accounts only and rejects any other `role` with `400`.
+- Passwords are at least 6 and at most 128 characters and are not trimmed; stored only as bcrypt hashes. Password hashes are never returned by the API.
+- Sessions are opaque server-side records in MongoDB; the cookie is `HttpOnly`, `SameSite=Lax`, `Secure` in production. Sign-out destroys the session record and clears the cookie, so replaying an old cookie is rejected.
+- Administrators can create **organizer** and **judge** accounts only via `Create User`. Role and identity always come from the database session record, never from client payloads.
+
+---
+
+## 5. API overview
+
+All API responses are JSON and send `Cache-Control: no-store`. Errors use `{ "message": "..." }` (and optional `details`) with an appropriate status.
+
+| Method & path | Access | Description |
 | --- | --- | --- |
-| Home | `/` | Public |
-| Events | `/events` | Public |
-| Event Details | `/events/:code` | Public (unpublished drafts: owner organizer or admin only) |
-| Sign In | `/signin` | Public |
-| Register | `/register` | Public (always creates a **participant**) |
-| Participant Dashboard | `/participant` | Participant only |
-| My Profile | `/profile` | Participant only |
-| Page Not Found | any other path | Public |
+| `GET /api/health` | Public | `{ "status": "ok" }` for uptime checks (no database access) |
+| `GET /api/festival` | Public | Festival title, first/last date, labels, stored clock, Profile ID, lock state |
+| `GET /api/home` | Public | Festival metadata, total published events, next three deadlines |
+| `GET /api/events` | Public | Published catalog. Query: `search`, `format`, `state`, `sort`, `page` |
+| `GET /api/events/:code` | Public/draft owner/admin | Event Details; unknown/malformed code `404`; unpublished draft `403` unless owner or admin |
+| `POST /api/auth/register` | Public | Create participant only (`name`, `email`, `password`, `university`, `academicDivision`) |
+| `POST /api/auth/login` | Public | Sign in with `email` and `password`; starts session |
+| `POST /api/auth/logout` | Session | Destroy session and clear cookie |
+| `GET /api/auth/me` | Public | `{ "user": ... }` or `{ "user": null }` |
+| `GET /api/participant/dashboard` | Participant | Festival info, own profile, currently open published events |
+| `GET /api/profile` | Participant | Own profile |
+| `PATCH /api/profile` | Participant | Update `name` and/or `university`; any other key `400` with no changes |
+| `GET /api/organizer/dashboard` | Organizer | Festival clock and owned event counts by state including drafts |
+| `GET /api/organizer/events` | Organizer | Owned events (including drafts); optional `?search=` on title/code |
+| `POST /api/organizer/events` | Organizer | Create event (always saved as draft) |
+| `GET /api/organizer/events/:code` | Owner organizer | Owned event editable values plus festival metadata |
+| `PATCH /api/organizer/events/:code` | Owner organizer | Edit owned event respecting post-opening and overlap rules |
+| `POST /api/organizer/events/:code/publish` | Owner organizer | Publish before opening; locks festival dates on first publication |
+| `POST /api/organizer/events/:code/unpublish` | Owner organizer | Unpublish before opening |
+| `GET /api/judge/identity` | Judge | Judge's own account identity |
+| `GET /api/admin/dashboard` | Admin | Festival info, account totals by role, event totals by state, drafts |
+| `PATCH /api/admin/festival` | Admin | Update `title` and/or `firstDate`; `clockAt` rejected (`Use Advance Clock`) |
+| `POST /api/admin/clock` | Admin | Advance stored clock to a strictly later minute (`{ "clockAt": "YYYY-MM-DDTHH:mm" }`) |
+| `GET /api/admin/users` | Admin | Accounts; optional `?search=` (name/email) and `?role=` |
+| `POST /api/admin/users` | Admin | Create `organizer` or `judge` account (`name`, `email`, `password`, `role`) |
 
-The navigation bar always shows **Home** and **Events**. Signed-out visitors see **Register** and **Sign In**; signed-in participants see **Participant Dashboard**, **My Profile** and **Sign Out**. On narrow screens the navigation collapses behind a hamburger button.
-
-Behaviour notes:
-
-- **Home** shows the festival title, three-day date range, Profile ID, stored festival clock, total number of published events, and the next three registration deadlines (`closing > clock`, earliest closing first, ties by code descending), plus **Browse Events**, **Register** and **Sign In** actions.
-- **Events** supports title search, Format filter, State filter, and sorting, all stored in the URL so refreshing or sharing the link preserves the view. Search is debounced (350 ms) and updates the URL; changing any filter, search or sort resets to page 1. **Clear Filters** restores the full catalog. Page size is fixed at 6, and the page shows `Total matching events: N`.
-- **Event Details** shows code, title, description, format, capacity (as entries), entry fee, organizer name, opening and closing times in Pakistan time, and registration state.
-- **Sign In** returns the user to the page they were trying to open when safe, otherwise to the Participant Dashboard for participants (other roles land on Home until their modules exist). Sign-in state survives a page refresh because the session lives in a server-side store.
-- **Sign Out** destroys the server-side session and clears the cookie. Reusing an old cookie afterwards is rejected.
-- **Register** validates Name, Email, Password, University and Academic Division (A, B or C). On success it redirects to Sign In with a confirmation message; it does not sign the user in automatically.
-- **Participant Dashboard** shows the stored festival clock, the participant's details, and all published events whose registration is currently **Open**, with a link to **My Profile**.
-- **My Profile** lets a participant edit **Name** and **University** only. **Email** and **Academic Division** are read-only, and the API rejects any attempt to change them (or any other field). The button is labelled **Save**.
-
-Access control is enforced on the server for every request; the client route guard is only a convenience. Anonymous calls to protected APIs return `401`; signed-in users with the wrong role receive `403`.
-
----
-
-## 4. API overview
-
-All responses are JSON. API responses send `Cache-Control: no-store`. Errors use `{ "message": "..." }` with an appropriate status code.
-
-| Method & path | Description |
-| --- | --- |
-| `GET /api/health` | `{ "status": "ok" }` for uptime checks |
-| `GET /api/festival` | Festival title, first/last date, labels, stored clock, profile ID |
-| `GET /api/home` | Festival metadata, total published events, next three deadlines |
-| `GET /api/events` | Published catalog. Query: `search`, `format` (`Workshop`/`Competition`), `state` (`Closed`/`Upcoming`/`Open`), `sort` (`default`/`fee_asc`/`fee_desc`/`closing_asc`/`closing_desc`), `page` (≥ 1) |
-| `GET /api/events/:code` | Event details. Unknown or malformed code → `404`; unpublished event → `403` unless viewer is the owner organizer or an admin |
-| `POST /api/auth/register` | Create a participant account. Body: `name`, `email`, `password`, `university`, `academicDivision`. Sending a `role` other than `participant` → `400`; duplicate email (after trim/lowercase) → `409` |
-| `POST /api/auth/login` | Sign in with `email` and `password`; starts a session cookie (`utf.sid`) |
-| `POST /api/auth/logout` | Destroy the session and clear the cookie |
-| `GET /api/auth/me` | `{ "user": ... }` for the signed-in user or `{ "user": null }` |
-| `GET /api/participant/dashboard` | Participant only: festival info, own profile, currently open published events |
-| `GET /api/profile` | Participant only: own profile |
-| `PATCH /api/profile` | Participant only: update `name` and/or `university`; any other key → `400` and no changes are applied |
-
-Event DTOs include raw ISO timestamps (`openingAt`, `closingAt`) plus Pakistan-time display labels (`openingLabel`, `closingLabel`, e.g. `20 Dec 2026, 10:00 PKT`) and the derived `state`.
-
----
-
-## 5. Rules and assumptions
-
-### Time and dates
-
-- All festival and event times are stored as UTC instants and **displayed in Pakistan Standard Time (Asia/Karachi, UTC+5)**; labels use minute precision, e.g. `20 Dec 2026, 10:00 PKT`. Because Pakistan has no daylight saving, a fixed +05:00 offset is used.
-- Date-time inputs without an offset (`YYYY-MM-DDTHH:mm`) are interpreted as Pakistan local time. ISO strings with `Z` or an explicit offset are also accepted. Seconds/milliseconds are accepted only when zero; stored values are whole minutes.
-- The **festival clock is stored data**, not the real system time; states are derived from it on every request. Module 2 adds the administrator's **Advance Clock** action, which will only move the clock forward.
-- The festival spans **three consecutive Pakistan calendar days** starting at `firstDate` (00:00 PKT). All event closing times must be strictly before midnight PKT at the start of `firstDate`.
-- The first date is locked permanently once the first event is published (the seed writes `datesLocked: true`).
-
-### Event states (published events)
-
-Using the stored clock and half-open windows `[opening, closing)`:
-
-- `Upcoming`: `clock < opening`
-- `Open`: `opening <= clock < closing`
-- `Closed`: `clock >= closing`
-- `Draft`: not published (never appears in public lists, Home counts or deadlines)
-
-### Events catalog
-
-- **Default order:** grouped `Closed` → `Upcoming` → `Open`; within each group closing time ascending, then code **descending as plain text**. An explicit fee or closing sort replaces the state grouping: `fee_asc`, `fee_desc`, `closing_asc`, `closing_desc`, with ties broken by code descending.
-- **Search:** trimmed, case-insensitive, literal substring match on the event **title** only (so `.*` searches for those literal characters). Search and filters combine.
-- **Pagination:** 6 events per page; the total is counted before pagination. Out-of-range pages return an empty `items` array with the true totals.
-- Invalid `format`, `state`, `sort` or `page` values return `400`. Unknown query parameters are ignored.
-
-### Accounts
-
-- Email addresses are trimmed and lowercased and must be unique across all roles.
-- Public registration creates participant accounts only.
-- Passwords are stored as bcrypt hashes (minimum 6 characters, maximum 128; passwords are not trimmed).
-- Sessions are opaque server-side records in MongoDB; the cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
-
-### Planned event rules (Module 2, not yet exposed as UI/API)
-
-- Event code matches `^[A-Z0-9]+$` and is immutable after creation.
-- Capacity is a whole number 1–30; entry fee is a whole number 0–4500 (PKR).
-- `opening < closing < festival midnight`.
-- Publish/Unpublish is allowed only before opening; after opening only title and description are editable.
-- At most two published **competitions** with the same fee may have overlapping windows at any instant across the whole calendar (`[opening, closing)`, touching endpoints allowed). Workshops are exempt. Unpublishing releases the slot.
-- Admins can view drafts but cannot manage events owned by others.
-
-### Out of scope (by brief)
-
-No event deletion, booking/registration for events, payments, or email verification.
+Event DTOs include ISO instants (`openingAt`, `closingAt`), PKT display labels (`openingLabel`, `closingLabel`) and derived `state`.
 
 ---
 
 ## 6. Tests
 
 ```bash
-npm test            # unit + API tests
-npm run test:unit   # time parsing/formatting and event rule unit tests
-npm run test:api    # full API integration suite (in-memory MongoDB)
+npm test            # unit + API tests (currently 33 tests)
+npm run test:unit   # time parsing/formatting and event-rule unit tests
+npm run test:api    # API integration suites (core + Task 1 role/rule suites)
 ```
 
-The API suite seeds the in-memory database and verifies Home data and deadlines, catalog ordering, search/filter/sort/pagination and validation, Event Details and draft privacy, registration normalization and role restrictions, sign-in/session/sign-out (including old-cookie rejection), profile edit limits, role authorization, health and error responses.
+Coverage includes: PKT parsing/formatting, minute precision, three-day calendar boundaries, state transitions, Home deadlines, catalog ordering/search/filter/sort/pagination, draft privacy, public participant-only registration and cross-role email uniqueness, sessions/sign-out cookie replay, profile edit limits, organizer ownership/search/create/edit/publish/unpublish, post-opening restrictions, same-fee competition overlap sweep (including touching endpoints, workshops exempt, unpublish releasing slot, rejected edits preserving data/counts), admin totals/user creation/search/filter, judge identity and privilege denial, admin festival date validation and permanent date lock on first publication, and forward-only clock advancement across boundaries.
 
 ---
 
-## 7. Deploying free over HTTPS (Render or Vercel + MongoDB Atlas)
+## 7. Deployment (Vercel Hobby Services + MongoDB Atlas)
 
-Either host below works with the same repository, Atlas database and environment variables. **Vercel Hobby does not require a credit card**; Render usually does not either, but may ask for card verification for some accounts.
+The live deployment uses **Vercel Services** mode with one project and two services defined in `vercel.json`:
+
+- `server` (`server/`, Express, entry `server/vercel.mjs`, production deps only) receives every `/api/*` request.
+- `client` (`client/`, Vite) receives all other paths and falls back to `/index.html` for client-side routes.
+- No service-to-service bindings are needed: the browser calls `/api/*` on the same public domain.
+
+### Environment variables (Production/Preview in Vercel)
+
+| Key | Value |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `MONGODB_URI` | Atlas connection string (with database name) |
+| `SESSION_SECRET` | Long random secret (different from local) |
+| `PROFILE_ID` | `P12` |
+
+`SEED_*` variables are only needed when running `npm run seed` from your own machine; they do not need to be in Vercel.
+
+### Deploying changes
+
+1. Commit and push to your private GitHub repository (`main` branch). Vercel auto-deploys on push, or redeploy from the Vercel dashboard.
+2. Seed the Atlas database once from your machine with the same `MONGODB_URI` and your chosen test-account `SEED_*` variables. Use `SEED_RESET=true` only when you want to wipe existing data and start clean.
+3. Verify `/api/health`, Home, all role sign-ins and a refresh on deep links against the production HTTPS URL.
 
 ### MongoDB Atlas
 
-1. Create a free **M0** cluster in the **Singapore** region (closest to Pakistan).
-2. Create a database user with a strong password.
-3. Under **Network Access**, allow access from Render. Render's free service has no static egress IP, so use `0.0.0.0/0` (or Atlas's Render option where available).
-4. Copy the connection string and add a database name, e.g. `...mongodb.net/university-technology-festival?retryWrites=true&w=majority`.
+- Use a free M0 cluster (Singapore is closest to Pakistan), a strong database user password, and include the database name in `MONGODB_URI`.
+- Under Network Access allow access from Vercel (`0.0.0.0/0`) unless using a static egress option.
 
-### Render Web Service
+### Secrets checklist — never commit
 
-1. Push this repository to a **private** GitHub repository (branch `main`).
-2. In Render: **Create a new project** (not "Migrate existing project") → **New → Web Service** → connect the GitHub repository → branch `main`.
-3. Runtime **Node**, region **Singapore**, instance type **Free**.
-4. Build command: `npm install --include=dev && npm run build`
-
-   > `--include=dev` is required because `NODE_ENV=production` (set below) makes npm skip devDependencies such as Vite, which are needed to build the React app. `.npmrc` disables install scripts, so the dev-only MongoDB test binary is never downloaded during the build.
-5. Start command: `npm start`
-6. Health check path: `/api/health`
-7. Environment variables:
-
-   | Key | Value |
-   | --- | --- |
-   | `NODE_ENV` | `production` |
-   | `MONGODB_URI` | Atlas connection string (with database name) |
-   | `SESSION_SECRET` | Long random secret (different from any local value) |
-   | `PROFILE_ID` | Your festival Profile ID |
-
-   Add the `SEED_*` values only if you plan to run the seed from the Render Shell.
-8. After the first successful deploy, run `npm run seed` once **from your own machine** with the same `MONGODB_URI` (Render's Free plan has no Shell or one-off jobs). Do not run seed during every deploy.
-
-Render's free instance sleeps after inactivity; the first request after sleeping may take several seconds while it wakes.
-
-### Vercel (Hobby plan, no credit card)
-
-The repository already contains a Vercel **Services** configuration (Vercel auto-detects the `client` and `server` apps in this workspace and deploys both as one project):
-
-- `vercel.json` — defines two services and routes public traffic:
-  - `server` (`server/`, Express, entry `server/vercel.mjs`, production deps only) receives every `/api/*` request.
-  - `client` (`client/`, Vite) receives all other paths and falls back to `/index.html` for client-side routes.
-  - No service-to-service bindings are needed: the browser calls `/api/*` on the same public domain, and Express does not call the frontend.
-- `server/vercel.mjs` — exports the same Express app as a Vercel Function. `/api/health` answers without touching MongoDB; the first API request connects lazily and reuses that connection while the instance stays warm.
-
-Steps:
-
-1. Push this repository to GitHub (branch `main`).
-2. Go to **https://vercel.com/new**, sign in with GitHub and **Import** the repository. Choose the **Hobby** (free) plan — no card is required. Vercel detects `client` and `server` under **Services** and reads the routing from `vercel.json`.
-3. Under **Environment Variables**, add the same four variables for Production (and Preview if desired) before deploying:
-
-   | Key | Value |
-   | --- | --- |
-   | `NODE_ENV` | `production` |
-   | `MONGODB_URI` | Same Atlas connection string (with database name) |
-   | `SESSION_SECRET` | Same long random secret (or a new one — sessions are stored in Atlas) |
-   | `PROFILE_ID` | Your festival Profile ID |
-
-4. Click **Deploy**. Vercel gives you an HTTPS URL such as `https://university-tech-fest.vercel.app`.
-5. Atlas **Network Access** must allow Vercel's dynamic IPs — use `0.0.0.0/0` (same as for Render).
-6. Seed Atlas once from your machine (`npm run seed` with `MONGODB_URI` in `.env`), exactly as for Render. No re-seed is needed after Vercel deploys.
-
-Notes: Vercel Functions scale to zero when idle and cold-start on the next request (normally a few seconds, since MongoDB is external in Atlas). Sessions live in MongoDB, so sign-in works across function instances. The Hobby plan is intended for personal/non-commercial projects, which covers a university exam project.
-
-### Secrets checklist
-
-Never commit these files/values:
-
-- `.env` (already listed in `.gitignore`)
+- `.env` (already in `.gitignore`)
 - `MONGODB_URI`, `SESSION_SECRET`, `PROFILE_ID` values
-- seed account passwords
+- any `SEED_*_PASSWORD` values or real account passwords
 - `node_modules/`, `client/dist/`, logs
 
-Commit `.env.example` with placeholders only. `.node-version` pins Node 22 for Render.
-
-### Git commands (run these yourself)
-
-```bash
-git init
-git add .
-git status                # confirm .env is NOT listed
-git commit -m "Module 1: public and participant experience"
-git branch -M main
-git remote add origin https://github.com/<your-username>/university-technology-festival.git
-git push -u origin main
-```
+Commit only `.env.example` with placeholders.
 
 ---
 
@@ -304,27 +302,29 @@ git push -u origin main
 
 ```text
 .
-├── package.json               # workspaces + root scripts
-├── .env.example               # documented environment variables (no secrets)
+├── package.json                 # workspaces + root scripts
+├── .env.example                 # documented environment variables (no secrets)
 ├── .gitignore
 ├── .node-version
-├── .npmrc                     # ignore-scripts=true (see Tests section)
-├── vercel.json                # Vercel Services config: client + server routing
+├── .npmrc                       # ignore-scripts=true
+├── vercel.json                  # Vercel Services config: client + server routing
 ├── server/
 │   ├── package.json
-│   ├── vercel.mjs             # Vercel Function entry (exports the Express app)
+│   ├── vercel.mjs               # Vercel Function entry (lazy DB connection)
 │   └── src/
-│       ├── index.js           # startup, DB connect, graceful shutdown
-│       ├── app.js             # Express app, sessions, static SPA, error handler
-│       ├── config.js          # environment configuration
-│       ├── db.js              # Mongoose connection helpers
-│       ├── lib/               # errors, time (PKT), validation, event rules (+ unit tests)
-│       ├── models/            # User, FestivalConfig, Event
-│       ├── middleware/        # session user loading, requireRole
-│       ├── routes/            # festival/public, events, auth, participant, profile
-│       ├── services/          # DTOs, festival data, event catalog, password hashing
-│       ├── seed/seed.js       # idempotent seed script
-│       └── test/api.test.js   # API integration tests
+│       ├── index.js             # startup, DB connect, graceful shutdown
+│       ├── app.js               # Express app, sessions, static SPA, error handler
+│       ├── config.js            # environment configuration
+│       ├── db.js                # Mongoose connection helpers
+│       ├── lib/                 # errors, time (PKT), validation, event rules (+ unit tests)
+│       ├── models/              # User, FestivalConfig, Event
+│       ├── middleware/          # session user loading, requireRole
+│       ├── routes/              # festival, events, auth, participant, profile,
+│       │                        # organizer, admin, judge
+│       ├── services/            # DTOs, festival/home, event catalog/details,
+│       │                        # organizer rules, admin/users, password hashing
+│       ├── seed/seed.js         # idempotent seed script
+│       └── test/                # api.test.js + task1.test.js
 └── client/
     ├── index.html
     ├── vite.config.js
@@ -332,9 +332,11 @@ git push -u origin main
     └── src/
         ├── main.jsx, App.jsx, api.js, styles.css
         ├── auth/AuthContext.jsx
-        ├── hooks/             # useApiResource, useDocumentTitle
-        ├── lib/format.js      # fee/entries formatting, role landing, URL filter helper
-        ├── components/        # Header, Footer, Layout, RequireRole, EventCard, etc.
-        └── pages/             # Home, Events, EventDetails, SignIn, Register,
-                               # ParticipantDashboard, MyProfile, NotFound
+        ├── hooks/               # useApiResource, useDocumentTitle
+        ├── lib/format.js        # fee/entries formatting, role landing, URL filter helper
+        ├── components/          # Header, Footer, Layout, RequireRole, EventCard, StateBadge...
+        └── pages/               # Home, Events, EventDetails, SignIn, Register,
+                                 # ParticipantDashboard, MyProfile,
+                                 # OrganizerDashboard, ManageEvents, OrganizerEventForm,
+                                 # AdminDashboard, AdminUsers, Judge, NotFound
 ```

@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 
 import {
   compareCodeDesc,
+  countEventsByState,
   deriveState,
+  exceedsSameFeeCompetitionLimit,
   filterPublicEvents,
   paginate,
   sortByClosingAscWithCodeDesc,
   sortPublicEvents,
+  windowsOverlap,
 } from './eventRules.js';
 
 const clock = new Date('2026-12-20T10:00:00.000Z');
@@ -188,4 +191,60 @@ test('pagination slices without losing the total count', () => {
   assert.equal(empty.totalItems, 0);
   assert.equal(empty.totalPages, 0);
   assert.deepEqual(empty.items, []);
+});
+
+test('same-fee competition limit uses half-open windows and allows exactly two', () => {
+  const at = (hour) => new Date(`2026-12-20T${String(hour).padStart(2, '0')}:00:00.000Z`);
+  const event = (code, openingHour, closingHour) => ({
+    code,
+    openingAt: at(openingHour),
+    closingAt: at(closingHour),
+  });
+
+  const candidate = event('C', 10, 12);
+  assert.equal(windowsOverlap(candidate, event('A', 10, 12)), true);
+  assert.equal(windowsOverlap(candidate, event('B', 12, 14)), false);
+  assert.equal(windowsOverlap(candidate, event('D', 8, 10)), false);
+
+  // One other overlapping window: candidate makes two, allowed.
+  assert.equal(exceedsSameFeeCompetitionLimit(candidate, [event('A', 10, 12)]), false);
+  // Two others both overlapping candidate at once: three concurrent, rejected.
+  assert.equal(
+    exceedsSameFeeCompetitionLimit(candidate, [event('A', 8, 11), event('B', 9, 12)]),
+    true,
+  );
+  // Two others that only touch each other never exceed two with candidate.
+  assert.equal(
+    exceedsSameFeeCompetitionLimit(candidate, [event('A', 8, 11), event('B', 11, 14)]),
+    false,
+  );
+  // Windows touching at endpoints are not concurrent.
+  assert.equal(
+    exceedsSameFeeCompetitionLimit(candidate, [event('A', 8, 10), event('B', 12, 14)]),
+    false,
+  );
+  assert.equal(
+    exceedsSameFeeCompetitionLimit(candidate, [event('A', 8, 11), event('B', 11, 14)]),
+    false,
+  );
+});
+
+test('event state counts include drafts and all public states', () => {
+  const events = [
+    makeEvent({ published: false }),
+    makeEvent({ code: 'CLOSED', closingAt: new Date('2026-12-20T09:00:00.000Z') }),
+    makeEvent({
+      code: 'UPCOMING',
+      openingAt: new Date('2026-12-21T10:00:00.000Z'),
+      closingAt: new Date('2026-12-22T10:00:00.000Z'),
+    }),
+    makeEvent({ code: 'OPEN', openingAt: new Date('2026-12-19T10:00:00.000Z'), closingAt: new Date('2026-12-21T10:00:00.000Z') }),
+  ];
+  assert.deepEqual(countEventsByState(events, clock), {
+    Draft: 1,
+    Closed: 1,
+    Upcoming: 1,
+    Open: 1,
+    total: 4,
+  });
 });

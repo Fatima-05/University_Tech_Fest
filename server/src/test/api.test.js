@@ -8,7 +8,6 @@ import { connectDb, disconnectDb } from '../db.js';
 import { createApp } from '../app.js';
 import { Event } from '../models/Event.js';
 import { User } from '../models/User.js';
-import { hashPassword } from '../services/authService.js';
 import { seedDatabase } from '../seed/seed.js';
 
 const seedOptions = {
@@ -21,6 +20,16 @@ const seedOptions = {
     password: 'ParticipantPass1!',
     university: 'Example University',
     academicDivision: 'A',
+  },
+  admin: {
+    name: 'Festival Admin',
+    email: 'admin@festival.local',
+    password: 'AdminPass1!',
+  },
+  judge: {
+    name: 'Festival Judge',
+    email: 'judge@festival.local',
+    password: 'JudgePass1!',
   },
   organizers: [
     {
@@ -98,9 +107,13 @@ test('home returns festival metadata, total published events and ordered deadlin
 
 test('seeding is idempotent when the festival already exists', async () => {
   await seedDatabase(config, { reset: false, seedOptions });
-  assert.equal(await Event.countDocuments({}), 11);
+  assert.equal(await Event.countDocuments({}), 13);
+  assert.equal(await Event.countDocuments({ published: true }), 11);
+  assert.equal(await Event.countDocuments({ published: false }), 2);
   assert.equal(await User.countDocuments({ role: 'organizer' }), 2);
   assert.equal(await User.countDocuments({ role: 'participant' }), 1);
+  assert.equal(await User.countDocuments({ role: 'admin' }), 1);
+  assert.equal(await User.countDocuments({ role: 'judge' }), 1);
 
   const response = await request(app).get('/api/home').expect(200);
   assert.equal(response.body.festival.clockLocal, '2026-12-20T10:00');
@@ -222,12 +235,8 @@ test('event details display public fields and organizer name; drafts are restric
   await request(app).get('/api/events/cmp401').expect(404);
 
   const organizer = await User.findOne({ email: 'organizer1@festival.local' });
-  const admin = await User.create({
-    name: 'Festival Admin',
-    email: 'admin@festival.local',
-    passwordHash: await hashPassword('AdminPass1!'),
-    role: 'admin',
-  });
+  const admin = await User.findOne({ email: 'admin@festival.local' });
+  assert.ok(admin);
   await Event.create({
     code: 'DRF001',
     title: 'Unpublished Draft',

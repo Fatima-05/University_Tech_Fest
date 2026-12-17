@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { PageLoader } from '../components/PageLoader.jsx';
-import { isSafeInternalPath, roleHome } from '../lib/format.js';
+import { isSafeInternalPath, roleHome, roleHomeLabel } from '../lib/format.js';
 
 export function SignInPage() {
   useDocumentTitle('Sign In');
@@ -50,15 +50,15 @@ export function SignInPage() {
     <div className="auth-page">
       <div className="auth-layout">
         <aside className="auth-aside" aria-hidden="true">
-          <p className="auth-aside-label">Participant access</p>
+          <p className="auth-aside-label">Festival access</p>
           <p className="auth-aside-title">
             Your festival
             <br />
             starts here.
           </p>
           <p className="auth-aside-copy">
-            Sign in to see open events, keep your details up to date and make the most of the
-            three-day program.
+            Sign in with your participant, organizer, judge or administrator account. Your account
+            role decides which festival tools are available.
           </p>
           <div className="auth-aside-shape auth-aside-shape-one" />
           <div className="auth-aside-shape auth-aside-shape-two" />
@@ -82,7 +82,9 @@ export function SignInPage() {
                 accounts.
               </p>
               <Link to={dashboardForRole} className="btn btn-primary btn-block">
-                {dashboardForRole === '/' ? 'Back to Home' : 'Go to Participant Dashboard'}
+                {dashboardForRole === '/'
+                  ? 'Back to Home'
+                  : `Go to ${roleHomeLabel(user.role)}`}
               </Link>
             </div>
           ) : (

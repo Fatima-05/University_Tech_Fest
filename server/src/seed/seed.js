@@ -72,7 +72,19 @@ export function readSeedOptions(env = process.env) {
     },
   ];
 
-  return { title, clockInput, firstDateInput, participant, organizers };
+  const admin = {
+    name: envValue(env, 'SEED_ADMIN_NAME') || 'Festival Administrator',
+    email: envValue(env, 'SEED_ADMIN_EMAIL') || 'admin@festival.local',
+    password: envValue(env, 'SEED_ADMIN_PASSWORD'),
+  };
+
+  const judge = {
+    name: envValue(env, 'SEED_JUDGE_NAME') || 'Festival Judge',
+    email: envValue(env, 'SEED_JUDGE_EMAIL') || 'judge@festival.local',
+    password: envValue(env, 'SEED_JUDGE_PASSWORD'),
+  };
+
+  return { title, clockInput, firstDateInput, participant, admin, judge, organizers };
 }
 
 async function upsertUser({
@@ -120,9 +132,9 @@ async function upsertUser({
 }
 
 /**
- * Build the demo events for Module 1 (discovery).
+ * Build the demo events for the festival.
  *
- * The schedule uses the stored festival clock so all three public states exist:
+ * The schedule uses the stored festival clock so all public states exist:
  *  - Closed: registration closed at least a day before the clock.
  *  - Open:   registration is currently open.
  *  - Upcoming: registration opens after the clock.
@@ -270,6 +282,34 @@ function buildSeedEvents(clockAt, owners) {
       closingAt: addDays(clockAt, 7),
       owner: owner2._id,
     },
+    // Draft records demonstrate organizer/admin visibility and are never part
+    // of public totals, listings or deadlines.
+    {
+      code: 'DRF801',
+      title: 'Campus Sustainability Dashboard',
+      description:
+        'Design and build a dashboard that turns campus energy and water data into practical sustainability actions.',
+      format: 'Workshop',
+      capacity: 18,
+      fee: 0,
+      openingAt: addDays(clockAt, 2),
+      closingAt: addDays(clockAt, 3),
+      owner: owner1._id,
+      published: false,
+    },
+    {
+      code: 'DRF802',
+      title: 'Embedded Systems Design Sprint',
+      description:
+        'Prototype a small sensor-driven device, program its firmware and present a working demonstration.',
+      format: 'Competition',
+      capacity: 16,
+      fee: 2000,
+      openingAt: addDays(clockAt, 2),
+      closingAt: addDays(clockAt, 4),
+      owner: owner2._id,
+      published: false,
+    },
   ];
 }
 
@@ -330,6 +370,36 @@ export async function seedDatabase(config, options = {}) {
     );
   }
 
+  const adminAccount = seedOptions.admin || {
+    name: 'Festival Administrator',
+    email: 'admin@festival.local',
+    password: '',
+  };
+  const adminUser = await upsertUser({
+    name: adminAccount.name,
+    email: adminAccount.email,
+    password: adminAccount.password,
+    role: 'admin',
+  });
+  logger(
+    `Seeded administrator ${adminUser.email} (${adminUser.name})${adminAccount.password ? '' : ' — no password configured, random sign-in password generated'}.`,
+  );
+
+  const judgeAccount = seedOptions.judge || {
+    name: 'Festival Judge',
+    email: 'judge@festival.local',
+    password: '',
+  };
+  const judgeUser = await upsertUser({
+    name: judgeAccount.name,
+    email: judgeAccount.email,
+    password: judgeAccount.password,
+    role: 'judge',
+  });
+  logger(
+    `Seeded judge ${judgeUser.email} (${judgeUser.name})${judgeAccount.password ? '' : ' — no password configured, random sign-in password generated'}.`,
+  );
+
   const owners = [];
   for (let index = 0; index < seedOptions.organizers.length; index += 1) {
     const organizer = seedOptions.organizers[index];
@@ -368,6 +438,7 @@ export async function seedDatabase(config, options = {}) {
       );
     }
 
+    const isPublished = eventData.published !== false;
     const existing = await Event.findOne({ code: eventData.code });
     if (existing) {
       existing.title = eventData.title;
@@ -378,10 +449,10 @@ export async function seedDatabase(config, options = {}) {
       existing.openingAt = eventData.openingAt;
       existing.closingAt = eventData.closingAt;
       existing.owner = eventData.owner;
-      existing.published = true;
+      existing.published = isPublished;
       await existing.save();
     } else {
-      await Event.create({ ...eventData, published: true });
+      await Event.create({ ...eventData, published: isPublished });
     }
   }
 
@@ -390,16 +461,21 @@ export async function seedDatabase(config, options = {}) {
     await festival.save();
   }
 
+  const seededPublishedCount = events.filter((event) => event.published !== false).length;
+  const seededDraftCount = events.length - seededPublishedCount;
   const summary = {
     festivalTitle: festival.title,
     firstDate: festival.firstDate,
     clockLocal: toPakistanInputValue(festival.clockAt),
-    seededEvents: events.length,
-    organizerEmails: owners.map((owner) => owner.email),
+    seededEvents: seededPublishedCount,
+    seededDrafts: seededDraftCount,
+    adminEmail: normalizeEmail(adminUser.email),
+    judgeEmail: normalizeEmail(judgeUser.email),
+    organizerEmails: owners.map((owner) => normalizeEmail(owner.email)),
     participantEmail: seedOptions.participant ? normalizeEmail(seedOptions.participant.email) : null,
   };
   logger(
-    `Seed complete: ${summary.seededEvents} published events, ${summary.organizerEmails.length} organizers${summary.participantEmail ? ', 1 participant' : ''}.`,
+    `Seed complete: ${summary.seededEvents} published events, ${summary.seededDrafts} drafts, 1 administrator, 1 judge, ${summary.organizerEmails.length} organizers${summary.participantEmail ? ', 1 participant' : ''}.`,
   );
   return summary;
 }

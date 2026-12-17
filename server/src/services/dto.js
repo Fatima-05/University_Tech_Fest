@@ -81,3 +81,33 @@ export function toEventDetails(event, clockAt, organizerName) {
     registrationState: summary.state,
   };
 }
+
+/**
+ * Event shape used by the owner's organizer screens. Includes editable raw
+ * values formatted for Pakistan-time datetime-local inputs.
+ */
+export function toOrganizerEventDto(event, clockAt) {
+  const summary = toEventSummary(event, clockAt);
+  const openingAt = event.openingAt instanceof Date ? event.openingAt : new Date(event.openingAt);
+  const closingAt = event.closingAt instanceof Date ? event.closingAt : new Date(event.closingAt);
+  const now = clockAt instanceof Date ? clockAt : new Date(clockAt);
+
+  return {
+    ...summary,
+    description: event.description,
+    openingLocal: toPakistanInputValue(openingAt),
+    closingLocal: toPakistanInputValue(closingAt),
+    openingPassed: now.getTime() >= openingAt.getTime(),
+  };
+}
+
+/**
+ * Draft row shown to the administrator so drafts can be opened in Event
+ * Details without exposing them publicly.
+ */
+export function toAdminEventRow(event, clockAt, organizerName) {
+  return {
+    ...toEventSummary(event, clockAt),
+    organizerName: organizerName || 'Unknown organizer',
+  };
+}

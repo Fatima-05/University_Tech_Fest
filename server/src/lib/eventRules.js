@@ -36,6 +36,60 @@ export function deriveState(event, clockAt) {
 }
 
 /**
+ * Count events by derived state, including drafts. All four keys are always
+ * present so dashboards can render stable totals.
+ */
+export function countEventsByState(events, clockAt) {
+  const counts = { Draft: 0, Closed: 0, Upcoming: 0, Open: 0, total: events.length };
+  for (const event of events) {
+    const state = deriveState(event, clockAt);
+    counts[state] = (counts[state] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/**
+ * Half-open registration windows [opening, closing): touching endpoints do
+ * not overlap. Windows that meet exactly at a closing time are therefore
+ * allowed.
+ */
+export function windowsOverlap(a, b) {
+  const aStart = timeOf(a.openingAt);
+  const aEnd = timeOf(a.closingAt);
+  const bStart = timeOf(b.openingAt);
+  const bEnd = timeOf(b.closingAt);
+  return aStart < bEnd && bStart < aEnd;
+}
+
+/**
+ * Assigned publication constraint: among published competitions with the same
+ * entry fee, at most two registration windows may be open at any instant
+ * across the whole calendar.
+ *
+ * `candidate` is the event being published/edited; `others` must contain only
+ * other published competitions with the same fee. We sweep all window edges
+ * (ends before starts at equal timestamps) and reject when concurrency > 2.
+ */
+export function exceedsSameFeeCompetitionLimit(candidate, others = [], limit = 2) {
+  const points = [];
+  for (const event of [candidate, ...others]) {
+    const start = timeOf(event.openingAt);
+    const end = timeOf(event.closingAt);
+    if (!(start < end)) continue;
+    points.push([start, 1], [end, -1]);
+  }
+  // At the same instant, process endings (-1) before beginnings (+1) so
+  // windows that meet exactly at an endpoint do not count as overlapping.
+  points.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let active = 0;
+  for (const [, delta] of points) {
+    active += delta;
+    if (active > limit) return true;
+  }
+  return false;
+}
+
+/**
  * Code descending, compared as plain text (not numerically, not locale-aware).
  * Returns a negative number when `b` should come before `a`.
  */

@@ -43,9 +43,27 @@ export function Header() {
 
   if (user?.role === 'participant') {
     links.push(
-      { to: '/participant', label: 'Participant Dashboard' },
-      { to: '/profile', label: 'My Profile' },
+      { to: '/participant', label: 'Participant Dashboard', end: true },
+      { to: '/profile', label: 'My Profile', end: true },
     );
+  }
+
+  if (user?.role === 'organizer') {
+    links.push(
+      { to: '/organizer', label: 'Organizer Dashboard', end: true },
+      { to: '/organizer/events', label: 'Manage Events' },
+    );
+  }
+
+  if (user?.role === 'admin') {
+    links.push(
+      { to: '/admin', label: 'Admin Dashboard', end: true },
+      { to: '/admin/users', label: 'Users', end: true },
+    );
+  }
+
+  if (user?.role === 'judge') {
+    links.push({ to: '/judge', label: 'Judge', end: true });
   }
 
   if (!user) {

@@ -15,12 +15,36 @@ export function entriesLabel(capacity) {
 }
 
 /**
- * Landing route for each role. Only the participant area exists in Module 1;
- * later modules extend this mapping without changing call sites.
+ * Landing route for each signed-in role.
  */
 export function roleHome(role) {
-  if (role === 'participant') return '/participant';
-  return '/';
+  switch (role) {
+    case 'participant':
+      return '/participant';
+    case 'organizer':
+      return '/organizer';
+    case 'admin':
+      return '/admin';
+    case 'judge':
+      return '/judge';
+    default:
+      return '/';
+  }
+}
+
+export function roleHomeLabel(role) {
+  switch (role) {
+    case 'participant':
+      return 'Participant Dashboard';
+    case 'organizer':
+      return 'Organizer Dashboard';
+    case 'admin':
+      return 'Admin Dashboard';
+    case 'judge':
+      return 'Judge';
+    default:
+      return 'Home';
+  }
 }
 
 export function isSafeInternalPath(value) {
