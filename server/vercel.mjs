@@ -1,14 +1,14 @@
-// Vercel serverless entry point.
+// Vercel Services entry point for the Express backend.
 //
-// Vercel runs everything in `api/` as a Function. This module exports the same
-// Express app used by `server/src/index.js`, but connects to MongoDB lazily on
-// the first API request and reuses that connection for as long as the function
-// instance stays warm. Health checks never wait for the database.
+// Vercel builds the `server` service independently and routes `/api/*` here.
+// The app is created once per function instance; the MongoDB connection is
+// established lazily on the first API request and reused while the instance
+// stays warm. `/api/health` never waits for the database.
 import mongoose from 'mongoose';
 
-import { createApp } from '../server/src/app.js';
-import { loadConfig, validateRuntimeConfig } from '../server/src/config.js';
-import { connectDb } from '../server/src/db.js';
+import { createApp } from './src/app.js';
+import { loadConfig, validateRuntimeConfig } from './src/config.js';
+import { connectDb } from './src/db.js';
 
 const config = loadConfig();
 validateRuntimeConfig(config);

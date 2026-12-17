@@ -248,17 +248,19 @@ Render's free instance sleeps after inactivity; the first request after sleeping
 
 ### Vercel (Hobby plan, no credit card)
 
-The repository already contains the Vercel configuration:
+The repository already contains a Vercel **Services** configuration (Vercel auto-detects the `client` and `server` apps in this workspace and deploys both as one project):
 
-- `vercel.json` — installs with dev dependencies, builds the React app into `client/dist`, and rewrites `/api/*` to the function and other paths to `/index.html` for client-side routing.
-- `api/index.mjs` — exports the same Express app as a Vercel Function. `/api/health` answers without touching MongoDB; the first API request connects lazily and reuses that connection while the function instance is warm.
+- `vercel.json` — defines two services and routes public traffic:
+  - `server` (`server/`, Express, entry `server/vercel.mjs`, production deps only) receives every `/api/*` request.
+  - `client` (`client/`, Vite) receives all other paths and falls back to `/index.html` for client-side routes.
+  - No service-to-service bindings are needed: the browser calls `/api/*` on the same public domain, and Express does not call the frontend.
+- `server/vercel.mjs` — exports the same Express app as a Vercel Function. `/api/health` answers without touching MongoDB; the first API request connects lazily and reuses that connection while the instance stays warm.
 
 Steps:
 
 1. Push this repository to GitHub (branch `main`).
-2. Go to **https://vercel.com/new**, sign in with GitHub and **Import** the repository. Choose the **Hobby** (free) plan — no card is required.
-3. Project settings: Framework Preset **Other**, Root Directory `./`. Leave Install/Build/Output commands as configured in `vercel.json`.
-4. Under **Environment Variables**, add the same four variables for Production (and Preview if desired):
+2. Go to **https://vercel.com/new**, sign in with GitHub and **Import** the repository. Choose the **Hobby** (free) plan — no card is required. Vercel detects `client` and `server` under **Services** and reads the routing from `vercel.json`.
+3. Under **Environment Variables**, add the same four variables for Production (and Preview if desired) before deploying:
 
    | Key | Value |
    | --- | --- |
@@ -267,9 +269,9 @@ Steps:
    | `SESSION_SECRET` | Same long random secret (or a new one — sessions are stored in Atlas) |
    | `PROFILE_ID` | Your festival Profile ID |
 
-5. Click **Deploy**. Vercel gives you an HTTPS URL such as `https://university-tech-fest.vercel.app`.
-6. Atlas **Network Access** must allow Vercel's dynamic IPs — use `0.0.0.0/0` (same as for Render).
-7. Seed Atlas once from your machine (`npm run seed` with `MONGODB_URI` in `.env`), exactly as for Render. No re-seed is needed after Vercel deploys.
+4. Click **Deploy**. Vercel gives you an HTTPS URL such as `https://university-tech-fest.vercel.app`.
+5. Atlas **Network Access** must allow Vercel's dynamic IPs — use `0.0.0.0/0` (same as for Render).
+6. Seed Atlas once from your machine (`npm run seed` with `MONGODB_URI` in `.env`), exactly as for Render. No re-seed is needed after Vercel deploys.
 
 Notes: Vercel Functions scale to zero when idle and cold-start on the next request (normally a few seconds, since MongoDB is external in Atlas). Sessions live in MongoDB, so sign-in works across function instances. The Hobby plan is intended for personal/non-commercial projects, which covers a university exam project.
 
@@ -307,11 +309,10 @@ git push -u origin main
 ├── .gitignore
 ├── .node-version
 ├── .npmrc                     # ignore-scripts=true (see Tests section)
-├── vercel.json                # Vercel build, output and API/SPA rewrites
-├── api/
-│   └── index.mjs              # Vercel Function entry (exports the Express app)
+├── vercel.json                # Vercel Services config: client + server routing
 ├── server/
 │   ├── package.json
+│   ├── vercel.mjs             # Vercel Function entry (exports the Express app)
 │   └── src/
 │       ├── index.js           # startup, DB connect, graceful shutdown
 │       ├── app.js             # Express app, sessions, static SPA, error handler
