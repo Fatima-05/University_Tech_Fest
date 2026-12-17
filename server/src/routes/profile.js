@@ -39,7 +39,7 @@ export function createProfileRouter() {
     const updated = await User.findByIdAndUpdate(
       req.currentUser._id,
       { $set: updates },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     ).lean();
 
     if (!updated) {

@@ -7,16 +7,25 @@ function navLinkClass({ isActive }) {
 }
 
 export function Header() {
-  const { user, logout } = useAuth();
+  const { user, logout, setUser } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
+  const [pendingSignOut, setPendingSignOut] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
 
   useEffect(() => {
     setMenuOpen(false);
   }, [location.pathname]);
+
+  // Clear the client identity only once the Public Home page is showing, so a
+  // protected route's guard does not redirect the sign-out to Sign In.
+  useEffect(() => {
+    if (!pendingSignOut || location.pathname !== '/') return;
+    setPendingSignOut(false);
+    setUser(null);
+  }, [pendingSignOut, location.pathname, setUser]);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -52,6 +61,7 @@ export function Header() {
     try {
       await logout();
       setMenuOpen(false);
+      setPendingSignOut(true);
       navigate('/', { replace: true });
     } catch (error) {
       setSignOutError(error?.message || 'Unable to sign out. Please try again.');

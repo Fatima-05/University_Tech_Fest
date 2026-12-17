@@ -44,9 +44,10 @@ export function AuthProvider({ children }) {
     return data.user;
   }, []);
 
+  // Destroys the server-side session. The caller clears `user` after leaving
+  // any guarded route, so a route guard cannot redirect to Sign In mid-sign-out.
   const logout = useCallback(async () => {
     await apiFetch('/auth/logout', { method: 'POST' });
-    setUser(null);
   }, []);
 
   const value = useMemo(

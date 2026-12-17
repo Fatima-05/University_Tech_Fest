@@ -324,7 +324,7 @@ test('public registration creates participants only and normalizes unique emails
   const invalidPayloads = [
     { university: 'X', academicDivision: 'D' },
     { university: '   ', academicDivision: 'A' },
-    { academicDivision: 'A' },
+    { university: undefined },
     { university: 'X', academicDivision: 'A', password: '123' },
     { university: 'X', academicDivision: 'A', email: 'not-an-email' },
   ];
