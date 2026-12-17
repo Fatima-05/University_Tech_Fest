@@ -1,0 +1,44 @@
+import { Route, Routes } from 'react-router-dom';
+import { Layout } from './components/Layout.jsx';
+import { RequireRole } from './components/RequireRole.jsx';
+import { HomePage } from './pages/HomePage.jsx';
+import { EventsPage } from './pages/EventsPage.jsx';
+import { EventDetailsPage } from './pages/EventDetailsPage.jsx';
+import { SignInPage } from './pages/SignInPage.jsx';
+import { RegisterPage } from './pages/RegisterPage.jsx';
+import { ParticipantDashboardPage } from './pages/ParticipantDashboardPage.jsx';
+import { MyProfilePage } from './pages/MyProfilePage.jsx';
+import { NotFoundPage } from './pages/NotFoundPage.jsx';
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<HomePage />} />
+        <Route path="events" element={<EventsPage />} />
+        <Route path="events/:code" element={<EventDetailsPage />} />
+        <Route path="signin" element={<SignInPage />} />
+        <Route path="register" element={<RegisterPage />} />
+
+        <Route
+          path="participant"
+          element={
+            <RequireRole roles={['participant']}>
+              <ParticipantDashboardPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="profile"
+          element={
+            <RequireRole roles={['participant']}>
+              <MyProfilePage />
+            </RequireRole>
+          }
+        />
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  );
+}
