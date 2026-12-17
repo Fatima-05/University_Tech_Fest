@@ -22,7 +22,7 @@ const DEFAULT_CLIENT_DIST = path.resolve(__dirname, '../../client/dist');
  * so tests can run against an isolated in-memory database.
  */
 export function createApp(config, options = {}) {
-  const { serveClient = true, clientDist = DEFAULT_CLIENT_DIST } = options;
+  const { serveClient = true, clientDist = DEFAULT_CLIENT_DIST, beforeRoutes = null } = options;
 
   const app = express();
   if (config.isProduction) app.set('trust proxy', 1);
@@ -42,6 +42,13 @@ export function createApp(config, options = {}) {
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
+
+  // Optional hook for serverless hosts (for example Vercel) to establish the
+  // database connection before any route that needs it runs. The health check
+  // above stays available even while the database is unreachable.
+  if (typeof beforeRoutes === 'function') {
+    app.use('/api', beforeRoutes);
+  }
 
   // Sessions are opaque, server-side records in MongoDB. Signing out destroys
   // the record, so an old cookie cannot be reused to regain access.

@@ -211,7 +211,9 @@ The API suite seeds the in-memory database and verifies Home data and deadlines,
 
 ---
 
-## 7. Deploying to Render + MongoDB Atlas (free HTTPS)
+## 7. Deploying free over HTTPS (Render or Vercel + MongoDB Atlas)
+
+Either host below works with the same repository, Atlas database and environment variables. **Vercel Hobby does not require a credit card**; Render usually does not either, but may ask for card verification for some accounts.
 
 ### MongoDB Atlas
 
@@ -240,9 +242,36 @@ The API suite seeds the in-memory database and verifies Home data and deadlines,
    | `PROFILE_ID` | Your festival Profile ID |
 
    Add the `SEED_*` values only if you plan to run the seed from the Render Shell.
-8. After the first successful deploy, run `npm run seed` once from the Render **Shell** (or locally with the same `MONGODB_URI`) to create the festival configuration, users and demo events.
+8. After the first successful deploy, run `npm run seed` once **from your own machine** with the same `MONGODB_URI` (Render's Free plan has no Shell or one-off jobs). Do not run seed during every deploy.
 
 Render's free instance sleeps after inactivity; the first request after sleeping may take several seconds while it wakes.
+
+### Vercel (Hobby plan, no credit card)
+
+The repository already contains the Vercel configuration:
+
+- `vercel.json` — installs with dev dependencies, builds the React app into `client/dist`, and rewrites `/api/*` to the function and other paths to `/index.html` for client-side routing.
+- `api/index.mjs` — exports the same Express app as a Vercel Function. `/api/health` answers without touching MongoDB; the first API request connects lazily and reuses that connection while the function instance is warm.
+
+Steps:
+
+1. Push this repository to GitHub (branch `main`).
+2. Go to **https://vercel.com/new**, sign in with GitHub and **Import** the repository. Choose the **Hobby** (free) plan — no card is required.
+3. Project settings: Framework Preset **Other**, Root Directory `./`. Leave Install/Build/Output commands as configured in `vercel.json`.
+4. Under **Environment Variables**, add the same four variables for Production (and Preview if desired):
+
+   | Key | Value |
+   | --- | --- |
+   | `NODE_ENV` | `production` |
+   | `MONGODB_URI` | Same Atlas connection string (with database name) |
+   | `SESSION_SECRET` | Same long random secret (or a new one — sessions are stored in Atlas) |
+   | `PROFILE_ID` | Your festival Profile ID |
+
+5. Click **Deploy**. Vercel gives you an HTTPS URL such as `https://university-tech-fest.vercel.app`.
+6. Atlas **Network Access** must allow Vercel's dynamic IPs — use `0.0.0.0/0` (same as for Render).
+7. Seed Atlas once from your machine (`npm run seed` with `MONGODB_URI` in `.env`), exactly as for Render. No re-seed is needed after Vercel deploys.
+
+Notes: Vercel Functions scale to zero when idle and cold-start on the next request (normally a few seconds, since MongoDB is external in Atlas). Sessions live in MongoDB, so sign-in works across function instances. The Hobby plan is intended for personal/non-commercial projects, which covers a university exam project.
 
 ### Secrets checklist
 
@@ -278,6 +307,9 @@ git push -u origin main
 ├── .gitignore
 ├── .node-version
 ├── .npmrc                     # ignore-scripts=true (see Tests section)
+├── vercel.json                # Vercel build, output and API/SPA rewrites
+├── api/
+│   └── index.mjs              # Vercel Function entry (exports the Express app)
 ├── server/
 │   ├── package.json
 │   └── src/
