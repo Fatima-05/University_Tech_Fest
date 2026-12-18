@@ -10,6 +10,22 @@ The repository uses npm workspaces: `server` (API) and `client` (React SPA).
 
 ---
 
+## Test accounts for evaluation
+
+The following seeded accounts are provided for instructors and reviewers to test every role on the live app. Sign in at https://universitytechfest.vercel.app/signin.
+
+| Role | Name | Username (email) | Password |
+| --- | --- | --- | --- |
+| Participant | Demo Participant | `participant@example.com` | `Participant@UTFP12!` |
+| Organizer | Ayesha Khan | `organizer1@festival.local` | `Organizer1@UTFP12!` |
+| Organizer | Bilal Ahmed | `organizer2@festival.local` | `Organizer2@UTFP12!` |
+| Administrator | Festival Administrator | `admin@festival.local` | `Admin@UTFP12!` |
+| Judge | Festival Judge | `judge@festival.local` | `Judge@UTFP12!` |
+
+The two organizers own different seeded events, so ownership isolation can be tested by signing in as each one. These are dedicated demo accounts for this assignment deployment only - do not reuse these passwords for personal or real accounts. After grading, rotate or remove these accounts if the app remains online.
+
+---
+
 ## 1. Access roles at a glance
 
 | Role | Landing route | Screens / capabilities |
@@ -43,7 +59,7 @@ Edit `.env` and fill in at least:
 | `PROFILE_ID` | Festival Profile ID displayed on Home and dashboards (`P12` for this assignment) |
 | `PORT` | Local API port (default `5000`) |
 
-Never commit `.env`, database credentials or account passwords.
+Never commit `.env` or database/deployment secrets. The **Test accounts for evaluation** section above is the only place account passwords are intentionally published, for grading this assignment; do not add real user passwords or personal data to the repository.
 
 ### Seed the database
 
@@ -280,9 +296,10 @@ The live deployment uses **Vercel Services** mode with one project and two servi
 
 ### Deploying changes
 
-1. Commit and push to your private GitHub repository (`main` branch). Vercel auto-deploys on push, or redeploy from the Vercel dashboard.
+1. Commit and push to the GitHub repository (`main` branch). Vercel auto-deploys on push, or redeploy from the Vercel dashboard.
 2. Seed the Atlas database once from your machine with the same `MONGODB_URI` and your chosen test-account `SEED_*` variables. Use `SEED_RESET=true` only when you want to wipe existing data and start clean.
 3. Verify `/api/health`, Home, all role sign-ins and a refresh on deep links against the production HTTPS URL.
+4. Reviewer test accounts are listed in the **Test accounts for evaluation** section at the top of this README, as required for grading. Submit the live URL, repository URL and deploy commit ID through the private channel; never commit `.env` values or deployment secrets.
 
 ### MongoDB Atlas
 
@@ -292,11 +309,11 @@ The live deployment uses **Vercel Services** mode with one project and two servi
 ### Secrets checklist — never commit
 
 - `.env` (already in `.gitignore`)
-- `MONGODB_URI`, `SESSION_SECRET`, `PROFILE_ID` values
-- any `SEED_*_PASSWORD` values or real account passwords
+- `MONGODB_URI`, `SESSION_SECRET` or any other deployment secret
+- real user passwords, personal data or private keys (only the dedicated evaluation test accounts above are intentionally included in this README)
 - `node_modules/`, `client/dist/`, logs
 
-Commit only `.env.example` with placeholders.
+Commit only `.env.example` with placeholders; never copy actual `.env` values or deployment secrets into tracked files.
 
 ---
 
