@@ -65,10 +65,10 @@ async function loadPublishedCompetition(rawCode) {
   return event;
 }
 
-async function expireInvitationDocs(invitations, clockAt, messageFor) {
-  const clock = clockDate(clockAt);
+async function expireInvitationDocs(invitations, clockAt, messageFor, { outcomeAtFor = null } = {}) {
   const expired = [];
   for (const invitation of invitations) {
+    const clock = clockDate(outcomeAtFor?.(invitation) ?? clockAt);
     const updated = await Invitation.findOneAndUpdate(
       { _id: invitation._id, status: 'pending' },
       { $set: { status: 'expired', outcomeAt: clock } },
@@ -97,8 +97,9 @@ export async function expireInvitationsForEvent(eventId, clockAt) {
 }
 
 export async function expireInvitationsForClosedEvents(clockAt) {
-  const closedEvents = await Event.find({ closingAt: { $lte: clockAt } }, '_id').lean();
+  const closedEvents = await Event.find({ closingAt: { $lte: clockAt } }, '_id closingAt').lean();
   if (closedEvents.length === 0) return [];
+  const closingById = new Map(closedEvents.map((event) => [String(event._id), event.closingAt]));
   const pending = await Invitation.find({
     event: { $in: closedEvents.map((event) => event._id) },
     status: 'pending',
@@ -108,7 +109,8 @@ export async function expireInvitationsForClosedEvents(clockAt) {
     clockAt,
     (invitation) =>
       `Your invitation to join team "${invitation.teamName}" for ${invitation.eventTitle} (${invitation.eventCode}) expired because registration closed.`,
-  );
+    { outcomeAtFor: (invitation) => closingById.get(String(invitation.event)) },
+  );  
 }
 
 export async function expireInvitationsForTeam(teamId, clockAt, reasonText) {

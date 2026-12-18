@@ -877,9 +877,10 @@ export async function getOrganizerEventEntries(user, rawCode) {
  */
 export async function expireWaitingEntriesForClosedEvents(clockAt) {
   const clock = clockDate(clockAt);
-  const closed = await Event.find({ closingAt: { $lte: clock } }, '_id').lean();
+  const closed = await Event.find({ closingAt: { $lte: clock } }, '_id closingAt').lean();
   if (closed.length === 0) return [];
   const closedIds = closed.map((event) => event._id);
+  const closingById = new Map(closed.map((event) => [String(event._id), clockDate(event.closingAt)]));
 
   const waiting = await Entry.find({
     event: { $in: closedIds },
@@ -889,13 +890,14 @@ export async function expireWaitingEntriesForClosedEvents(clockAt) {
 
   const expired = [];
   for (const entry of waiting) {
+    const expiredAt = closingById.get(String(entry.event)) ?? clock;
     const updated = await Entry.findOneAndUpdate(
       { _id: entry._id, status: 'waiting', active: true },
       {
         $set: {
           status: 'expired',
           active: false,
-          expiredAt: clock,
+          expiredAt,
         },
       },
       { returnDocument: 'after' },
@@ -905,7 +907,7 @@ export async function expireWaitingEntriesForClosedEvents(clockAt) {
     if (updated.team) {
       await Team.updateOne({ _id: updated.team }, { $set: { locked: false } });
     }
-    await notifyEntryWaitlistExpired(updated, clock);
+    await notifyEntryWaitlistExpired(updated, expiredAt);
     expired.push(updated);
   }
   return expired;
