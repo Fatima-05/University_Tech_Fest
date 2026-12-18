@@ -7,6 +7,10 @@ import { connectDb, disconnectDb } from '../db.js';
 import { FestivalConfig, FESTIVAL_CONFIG_ID } from '../models/FestivalConfig.js';
 import { User } from '../models/User.js';
 import { Event } from '../models/Event.js';
+import { Entry } from '../models/Entry.js';
+import { Team } from '../models/Team.js';
+import { Invitation } from '../models/Invitation.js';
+import { Notice } from '../models/Notice.js';
 import { ConstraintLock } from '../models/ConstraintLock.js';
 import {
   addDays,
@@ -328,15 +332,27 @@ export async function seedDatabase(config, options = {}) {
   if (reset) {
     await Promise.all([
       Event.deleteMany({}),
+      Entry.deleteMany({}),
+      Team.deleteMany({}),
+      Invitation.deleteMany({}),
+      Notice.deleteMany({}),
       User.deleteMany({}),
       FestivalConfig.deleteMany({}),
       ConstraintLock.deleteMany({}),
       Event.db.collection('sessions').deleteMany({}),
     ]);
-    logger('Cleared events, users, festival configuration and sessions (SEED_RESET).');
+    logger('Cleared events, registrations, users, festival configuration and sessions (SEED_RESET).');
   }
 
-  await Promise.all([User.init(), Event.init(), FestivalConfig.init()]);
+  await Promise.all([
+    User.init(),
+    Event.init(),
+    Entry.init(),
+    Team.init(),
+    Invitation.init(),
+    Notice.init(),
+    FestivalConfig.init(),
+  ]);
 
   let festival = await FestivalConfig.findById(FESTIVAL_CONFIG_ID);
   if (!festival) {

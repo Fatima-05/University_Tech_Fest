@@ -2588,3 +2588,357 @@ textarea:disabled {
     flex: 1 1 auto;
   }
 }
+
+/* ---------- Task 2: registration, teams, invitations and notices ---------- */
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ebedf2;
+  color: #4b5266;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.status-confirmed,
+.status-accepted,
+.status-open,
+.status-eligible {
+  background: #e0f5eb;
+  color: #086246;
+}
+
+.status-waiting,
+.status-pending,
+.status-locked {
+  background: #fff1d6;
+  color: #805000;
+}
+
+.status-withdrawn,
+.status-revoked,
+.status-read {
+  background: #ebedf2;
+  color: #51586c;
+}
+
+.status-expired,
+.status-declined,
+.status-blocked {
+  background: #fdecef;
+  color: #9d1f36;
+}
+
+.status-unread {
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+.task2-stat-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 22px;
+}
+
+.stat-grid-four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.stat-card-link {
+  margin-top: 12px;
+}
+
+.plain-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plain-list li {
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.notice-inline-message {
+  color: var(--ink-soft);
+}
+
+.registration-panel {
+  padding: 26px 30px 30px;
+  border-top: 1px solid var(--line);
+}
+
+.registration-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px 18px;
+  margin: 0 0 20px;
+}
+
+.registration-grid dt {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.registration-grid dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.registration-status-box {
+  margin-bottom: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-soft);
+}
+
+.registration-status-line {
+  margin: 0 0 8px;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.registration-team-box {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.registration-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.registration-closed-note {
+  margin: 0;
+}
+
+.team-form-panel {
+  margin-bottom: 6px;
+}
+
+.team-inline-form {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.team-inline-form .field {
+  flex: 1 1 240px;
+}
+
+.team-meta {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.team-section {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.team-subheading {
+  margin: 0 0 8px;
+  color: var(--ink-soft);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.team-roster,
+.team-invitations,
+.blockers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-roster li,
+.team-invitations li,
+.blockers-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.team-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-soft);
+}
+
+.team-submit-row,
+.team-leave-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-start;
+  margin-top: 0;
+}
+
+.team-leave-row {
+  margin-top: 16px;
+}
+
+.team-note {
+  margin-top: 12px;
+}
+
+.invitation-meta {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.invitation-actions {
+  justify-content: flex-start;
+  margin-top: 14px;
+}
+
+.invitation-event {
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.notice-card.is-unread {
+  border-left: 4px solid var(--brand);
+}
+
+.notice-message {
+  margin: 0 0 14px;
+  color: var(--ink-soft);
+  font-size: 0.94rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.notice-meta,
+.claim-meta {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.notices-action-item {
+  margin-left: auto;
+}
+
+.claims-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.claim-card {
+  padding: 20px;
+}
+
+.claim-title {
+  margin-bottom: 10px;
+}
+
+.blockers-box {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+
+.owner-entry-meta {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.owner-withdraw-note {
+  margin-bottom: 18px;
+}
+
+.withdraw-row {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.withdraw-row .field {
+  flex: 1 1 280px;
+}
+
+@media (max-width: 1080px) {
+  .task2-stat-grid,
+  .stat-grid-four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .registration-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .team-meta,
+  .notice-meta,
+  .claim-meta,
+  .owner-entry-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .registration-panel {
+    padding: 22px 20px 24px;
+  }
+
+  .notices-action-item {
+    margin-left: 0;
+  }
+
+  .invitation-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .task2-stat-grid,
+  .stat-grid-four,
+  .registration-grid,
+  .invitation-meta {
+    grid-template-columns: 1fr;
+  }
+}

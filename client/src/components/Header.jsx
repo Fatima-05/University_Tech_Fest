@@ -44,6 +44,9 @@ export function Header() {
   if (user?.role === 'participant') {
     links.push(
       { to: '/participant', label: 'Participant Dashboard', end: true },
+      { to: '/entries', label: 'My Entries', end: true },
+      { to: '/teams', label: 'My Teams', end: true },
+      { to: '/notices', label: 'Notices', end: true },
       { to: '/profile', label: 'My Profile', end: true },
     );
   }

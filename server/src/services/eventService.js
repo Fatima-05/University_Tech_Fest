@@ -12,6 +12,7 @@ import {
 import { queryString } from '../lib/validation.js';
 import { toEventDetails, toEventSummary } from './dto.js';
 import { requireFestivalConfig } from './festivalService.js';
+import { buildRegistrationInfo } from './registrationService.js';
 
 /**
  * Parse and validate public Events query parameters. Fixed limits such as the
@@ -120,7 +121,9 @@ export async function getEventDetailsByCode(code, viewer, config) {
       ? event.owner.name
       : 'Unknown organizer';
 
-  return toEventDetails(event, config.clockAt, organizerName);
+  const details = toEventDetails(event, config.clockAt, organizerName);
+  details.registration = await buildRegistrationInfo(event, config.clockAt, viewer);
+  return details;
 }
 
 export async function getPublicEventOrFail(code, viewer) {

@@ -107,7 +107,9 @@ export function OrganizerDashboardPage() {
                 New events always start as drafts and only appear publicly after you publish
                 them. Use <strong>Manage Events</strong> to search your events by title or code,
                 edit drafts, publish or unpublish before opening, and update title or description
-                after an event opens.
+                after an event opens. Open <strong>Entries</strong> on any owned event to review
+                capacity, occupancy, waiting claims and rosters, or to withdraw an entry with a
+                required reason.
               </p>
             </div>
           </section>

@@ -7,9 +7,13 @@ import { EventDetailsPage } from './pages/EventDetailsPage.jsx';
 import { SignInPage } from './pages/SignInPage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
 import { ParticipantDashboardPage } from './pages/ParticipantDashboardPage.jsx';
+import { MyEntriesPage } from './pages/MyEntriesPage.jsx';
+import { MyTeamsPage } from './pages/MyTeamsPage.jsx';
+import { NoticesPage } from './pages/NoticesPage.jsx';
 import { MyProfilePage } from './pages/MyProfilePage.jsx';
 import { OrganizerDashboardPage } from './pages/OrganizerDashboardPage.jsx';
 import { ManageEventsPage } from './pages/ManageEventsPage.jsx';
+import { OrganizerEntriesPage } from './pages/OrganizerEntriesPage.jsx';
 import { OrganizerEventFormPage } from './pages/OrganizerEventFormPage.jsx';
 import { AdminDashboardPage } from './pages/AdminDashboardPage.jsx';
 import { AdminUsersPage } from './pages/AdminUsersPage.jsx';
@@ -31,6 +35,30 @@ export default function App() {
           element={
             <RequireRole roles={['participant']}>
               <ParticipantDashboardPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="entries"
+          element={
+            <RequireRole roles={['participant']}>
+              <MyEntriesPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="teams"
+          element={
+            <RequireRole roles={['participant']}>
+              <MyTeamsPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="notices"
+          element={
+            <RequireRole roles={['participant']}>
+              <NoticesPage />
             </RequireRole>
           }
         />
@@ -64,6 +92,14 @@ export default function App() {
           element={
             <RequireRole roles={['organizer']}>
               <OrganizerEventFormPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="organizer/events/:code/entries"
+          element={
+            <RequireRole roles={['organizer']}>
+              <OrganizerEntriesPage />
             </RequireRole>
           }
         />

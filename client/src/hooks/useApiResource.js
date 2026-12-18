@@ -17,7 +17,14 @@ export function useApiResource(path) {
 
     const controller = new AbortController();
     let active = true;
-    setState({ path, data: null, loading: true, error: null });
+    // Keep already-loaded data visible while the same path refreshes, so a
+    // reload never swaps the page back to a full-screen loader. A different
+    // path always starts fresh, which also prevents stale data flashing.
+    setState((previous) =>
+      previous.path === path && previous.data
+        ? { ...previous, loading: true, error: null }
+        : { path, data: null, loading: true, error: null },
+    );
 
     apiFetch(path, { signal: controller.signal })
       .then((data) => {

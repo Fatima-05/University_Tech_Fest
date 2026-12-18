@@ -63,6 +63,16 @@ const eventSchema = new mongoose.Schema(
       default: false,
       index: true,
     },
+    /**
+     * Monotonic per-event sequence used to order requests that arrive in the
+     * same festival minute. Only incremented by the registration service while
+     * holding the global constraint lock.
+     */
+    queueSeq: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
   },
   {
     timestamps: true,

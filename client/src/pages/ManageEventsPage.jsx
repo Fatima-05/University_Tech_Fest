@@ -254,6 +254,12 @@ export function ManageEventsPage() {
                   </div>
                   <div className="managed-card-actions">
                     <Link
+                      to={`/organizer/events/${encodeURIComponent(event.code)}/entries`}
+                      className="btn btn-outline btn-small"
+                    >
+                      Entries
+                    </Link>
+                    <Link
                       to={`/organizer/events/${encodeURIComponent(event.code)}/edit`}
                       className="btn btn-outline btn-small"
                     >

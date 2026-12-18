@@ -15,6 +15,8 @@ import { hashPassword } from './authService.js';
 import { withConstraintLock } from './constraintLock.js';
 import { toAdminEventRow, toFestivalDto, toUserDto } from './dto.js';
 import { requireFestivalConfig } from './festivalService.js';
+import { applyClockExpiries } from './registrationService.js';
+import { expireInvitationsForClosedEvents } from './teamService.js';
 
 const ADMIN_CREATABLE_ROLES = Object.freeze(['organizer', 'judge']);
 
@@ -152,6 +154,12 @@ export async function advanceFestivalClock(body, profileId) {
       { $set: { clockAt: nextClock } },
       { returnDocument: 'after', runValidators: true },
     ).lean();
+
+    // Every closing time crossed by this advance expires pending invitations
+    // and waiting-list entries (unlocking waiting teams) while leaving all
+    // confirmations standing.
+    await expireInvitationsForClosedEvents(nextClock);
+    await applyClockExpiries(nextClock);
 
     return {
       message: 'Festival clock advanced.',

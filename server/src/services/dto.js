@@ -111,3 +111,163 @@ export function toAdminEventRow(event, clockAt, organizerName) {
     organizerName: organizerName || 'Unknown organizer',
   };
 }
+
+function isoOrNull(value) {
+  if (!value) return null;
+  return (value instanceof Date ? value : new Date(value)).toISOString();
+}
+
+function labelOrNull(value) {
+  if (!value) return null;
+  return formatPakistanDateTime(value instanceof Date ? value : new Date(value));
+}
+
+export function toRosterMemberDto(member) {
+  const user = member?.user ?? member;
+  const id =
+    user && typeof user === 'object' && user._id
+      ? String(user._id)
+      : String(user ?? '');
+  return {
+    id,
+    name: user && typeof user === 'object' && user.name ? user.name : member?.name ?? '',
+    email: user && typeof user === 'object' && user.email ? user.email : member?.email ?? '',
+    division:
+      (user && typeof user === 'object' && user.academicDivision) ||
+      member?.division ||
+      user?.academicDivision ||
+      null,
+  };
+}
+
+/**
+ * Registration entry as shown in participant history and organizer overviews.
+ * All timestamps are festival-clock instants, never the real wall clock.
+ */
+export function toEntryDto(entry) {
+  const submittedAt = isoOrNull(entry.submittedAt);
+  const confirmedAt = isoOrNull(entry.confirmedAt);
+  const withdrawnAt = isoOrNull(entry.withdrawnAt);
+  const expiredAt = isoOrNull(entry.expiredAt);
+
+  return {
+    id: String(entry._id),
+    eventCode: entry.eventCode,
+    eventTitle: entry.eventTitle,
+    format: entry.format ?? entry.eventFormat,
+    type: entry.type,
+    teamId: entry.team ? String(entry.team) : null,
+    teamName: entry.teamName ?? null,
+    captain: entry.captain ? toRosterMemberDto(entry.captain) : null,
+    roster: (entry.roster ?? []).map(toRosterMemberDto),
+    division: entry.division,
+    status: entry.status,
+    active: Boolean(entry.active),
+    submittedAt,
+    submittedAtLabel: labelOrNull(submittedAt),
+    confirmedAt,
+    confirmedAtLabel: labelOrNull(confirmedAt),
+    withdrawnAt,
+    withdrawnAtLabel: labelOrNull(withdrawnAt),
+    withdrawalReason: entry.withdrawalReason ?? null,
+    expiredAt,
+    expiredAtLabel: labelOrNull(expiredAt),
+    queueSeq: entry.queueSeq ?? null,
+    detailsPath: `/events/${entry.eventCode}`,
+  };
+}
+
+/**
+ * Team shape. `team.members` and `team.captain` should be populated by the
+ * caller so the accepted roster can be rendered with names and emails.
+ */
+export function toTeamDto(team, extras = {}) {
+  const captainId =
+    team.captain && typeof team.captain === 'object' && team.captain._id
+      ? String(team.captain._id)
+      : String(team.captain ?? '');
+  const captainName =
+    team.captain && typeof team.captain === 'object' ? team.captain.name ?? '' : '';
+
+  return {
+    id: String(team._id),
+    eventCode: team.eventCode,
+    name: team.name,
+    captainId,
+    captainName,
+    members: (team.members ?? []).map((member) => {
+      const info = toRosterMemberDto(member);
+      return {
+        id: info.id,
+        name: info.name,
+        email: info.email,
+        division: info.division,
+        role:
+          info.id === captainId
+            ? 'captain'
+            : extras.roles?.get?.(info.id) ?? 'member',
+      };
+    }),
+    memberCount: (team.members ?? []).length,
+    locked: Boolean(team.locked),
+    createdAt: isoOrNull(team.createdAt),
+    ...extras,
+  };
+}
+
+export function toInvitationDto(invitation) {
+  const sender =
+    invitation.sender && typeof invitation.sender === 'object' && invitation.sender._id
+      ? invitation.sender
+      : null;
+  const recipient =
+    invitation.recipient && typeof invitation.recipient === 'object' && invitation.recipient._id
+      ? invitation.recipient
+      : null;
+
+  const createdAt = isoOrNull(invitation.createdAt);
+  const outcomeAt = isoOrNull(invitation.outcomeAt);
+
+  return {
+    id: String(invitation._id),
+    eventCode: invitation.eventCode,
+    eventTitle: invitation.eventTitle,
+    teamId: invitation.team ? String(invitation.team._id ?? invitation.team) : null,
+    teamName: invitation.teamName,
+    sender: {
+      id: sender ? String(sender._id) : String(invitation.sender ?? ''),
+      name: sender?.name ?? invitation.senderName ?? '',
+      email: sender?.email ?? null,
+    },
+    recipient: {
+      id: recipient ? String(recipient._id) : String(invitation.recipient ?? ''),
+      name: recipient?.name ?? invitation.recipientName ?? '',
+      email: recipient?.email ?? invitation.recipientEmail ?? '',
+    },
+    status: invitation.status,
+    createdAt,
+    createdAtLabel: labelOrNull(createdAt),
+    outcomeAt,
+    outcomeAtLabel: labelOrNull(outcomeAt),
+  };
+}
+
+export function toNoticeDto(notice) {
+  const createdAt = isoOrNull(notice.createdAt);
+  return {
+    id: String(notice._id),
+    eventCode: notice.eventCode,
+    eventTitle: notice.eventTitle,
+    entryId: notice.entry ? String(notice.entry) : null,
+    teamId: notice.team ? String(notice.team) : null,
+    teamName: notice.teamName ?? null,
+    action: notice.action,
+    message: notice.message,
+    reason: notice.reason ?? null,
+    createdAt,
+    createdAtLabel: labelOrNull(createdAt),
+    read: Boolean(notice.readAt),
+    readAt: isoOrNull(notice.readAt),
+    readAtLabel: labelOrNull(notice.readAt),
+  };
+}
