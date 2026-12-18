@@ -7,6 +7,7 @@ import { connectDb, disconnectDb } from '../db.js';
 import { FestivalConfig, FESTIVAL_CONFIG_ID } from '../models/FestivalConfig.js';
 import { User } from '../models/User.js';
 import { Event } from '../models/Event.js';
+import { ConstraintLock } from '../models/ConstraintLock.js';
 import {
   addDays,
   addDaysToDateString,
@@ -329,6 +330,7 @@ export async function seedDatabase(config, options = {}) {
       Event.deleteMany({}),
       User.deleteMany({}),
       FestivalConfig.deleteMany({}),
+      ConstraintLock.deleteMany({}),
       Event.db.collection('sessions').deleteMany({}),
     ]);
     logger('Cleared events, users, festival configuration and sessions (SEED_RESET).');

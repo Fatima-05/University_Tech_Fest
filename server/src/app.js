@@ -41,6 +41,14 @@ export function createApp(config, options = {}) {
   );
   app.use(express.json({ limit: '100kb' }));
 
+  // API responses are always private/no-store so sign-out and clock changes
+  // are never masked by browser or intermediary caches. This applies to every
+  // API response, including the health check.
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
   // Lightweight health check for hosting platforms (does not touch sessions).
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
@@ -78,13 +86,6 @@ export function createApp(config, options = {}) {
       },
     }),
   );
-
-  // API responses are always private/no-store so sign-out and clock changes
-  // are never masked by browser or intermediary caches.
-  app.use('/api', (_req, res, next) => {
-    res.setHeader('Cache-Control', 'no-store');
-    next();
-  });
 
   app.use(loadCurrentUser());
 

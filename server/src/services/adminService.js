@@ -12,6 +12,7 @@ import {
   validatePassword,
 } from '../lib/validation.js';
 import { hashPassword } from './authService.js';
+import { withConstraintLock } from './constraintLock.js';
 import { toAdminEventRow, toFestivalDto, toUserDto } from './dto.js';
 import { requireFestivalConfig } from './festivalService.js';
 
@@ -64,95 +65,99 @@ export async function getAdminDashboard(profileId) {
 }
 
 export async function updateFestivalSettings(body, profileId) {
-  const data = requireJsonObject(body);
-  const config = await requireFestivalConfig();
+  return withConstraintLock(async () => {
+    const data = requireJsonObject(body);
+    const config = await requireFestivalConfig();
 
-  if (hasOwn(data, 'clockAt')) {
-    throw new AppError(400, 'Use Advance Clock to move the festival clock forward.');
-  }
-
-  const keys = Object.keys(data);
-  if (keys.length === 0) {
-    throw new AppError(400, 'Provide a title or first date to update.');
-  }
-  const unknown = keys.filter((key) => !['title', 'firstDate'].includes(key));
-  if (unknown.length > 0) {
-    throw new AppError(400, `Unknown festival field: ${unknown[0]}.`);
-  }
-
-  let nextTitle = config.title;
-  let nextFirstDate = config.firstDate;
-
-  if (hasOwn(data, 'title')) {
-    nextTitle = requiredText(data.title, 'Festival title', { max: 120 });
-  }
-
-  let dateChanged = false;
-  if (hasOwn(data, 'firstDate')) {
-    nextFirstDate = parseDateOnly(data.firstDate, 'Festival first date');
-    dateChanged = nextFirstDate !== config.firstDate;
-  }
-
-  if (dateChanged) {
-    if (config.datesLocked) {
-      throw new AppError(
-        409,
-        'Festival dates are locked after the first publication.',
-      );
+    if (hasOwn(data, 'clockAt')) {
+      throw new AppError(400, 'Use Advance Clock to move the festival clock forward.');
     }
-    const nextMidnight = dateStringToStartDate(nextFirstDate);
-    const conflicting = await Event.findOne({
-      closingAt: { $gte: nextMidnight },
-    })
-      .select('code closingAt')
-      .lean();
-    if (conflicting) {
-      throw new AppError(
-        409,
-        `Cannot move the festival first date because event ${conflicting.code} would close at or after the festival starts.`,
-      );
+
+    const keys = Object.keys(data);
+    if (keys.length === 0) {
+      throw new AppError(400, 'Provide a title or first date to update.');
     }
-  }
+    const unknown = keys.filter((key) => !['title', 'firstDate'].includes(key));
+    if (unknown.length > 0) {
+      throw new AppError(400, `Unknown festival field: ${unknown[0]}.`);
+    }
 
-  const updated = await FestivalConfig.findByIdAndUpdate(
-    FESTIVAL_CONFIG_ID,
-    { $set: { title: nextTitle, firstDate: nextFirstDate } },
-    { returnDocument: 'after', runValidators: true },
-  ).lean();
+    let nextTitle = config.title;
+    let nextFirstDate = config.firstDate;
 
-  return {
-    message: 'Festival settings updated.',
-    festival: toFestivalDto({ ...updated, profileId }),
-  };
+    if (hasOwn(data, 'title')) {
+      nextTitle = requiredText(data.title, 'Festival title', { max: 120 });
+    }
+
+    let dateChanged = false;
+    if (hasOwn(data, 'firstDate')) {
+      nextFirstDate = parseDateOnly(data.firstDate, 'Festival first date');
+      dateChanged = nextFirstDate !== config.firstDate;
+    }
+
+    if (dateChanged) {
+      if (config.datesLocked) {
+        throw new AppError(
+          409,
+          'Festival dates are locked after the first publication.',
+        );
+      }
+      const nextMidnight = dateStringToStartDate(nextFirstDate);
+      const conflicting = await Event.findOne({
+        closingAt: { $gte: nextMidnight },
+      })
+        .select('code closingAt')
+        .lean();
+      if (conflicting) {
+        throw new AppError(
+          409,
+          `Cannot move the festival first date because event ${conflicting.code} would close at or after the festival starts.`,
+        );
+      }
+    }
+
+    const updated = await FestivalConfig.findByIdAndUpdate(
+      FESTIVAL_CONFIG_ID,
+      { $set: { title: nextTitle, firstDate: nextFirstDate } },
+      { returnDocument: 'after', runValidators: true },
+    ).lean();
+
+    return {
+      message: 'Festival settings updated.',
+      festival: toFestivalDto({ ...updated, profileId }),
+    };
+  });
 }
 
 export async function advanceFestivalClock(body, profileId) {
-  const data = requireJsonObject(body);
-  if (!hasOwn(data, 'clockAt')) {
-    throw new AppError(400, 'Festival clock is required.');
-  }
-  const nextClock = parsePakistanDateTime(data.clockAt, 'Festival clock');
-  const config = await requireFestivalConfig();
-  const currentClock =
-    config.clockAt instanceof Date ? config.clockAt : new Date(config.clockAt);
+  return withConstraintLock(async () => {
+    const data = requireJsonObject(body);
+    if (!hasOwn(data, 'clockAt')) {
+      throw new AppError(400, 'Festival clock is required.');
+    }
+    const nextClock = parsePakistanDateTime(data.clockAt, 'Festival clock');
+    const config = await requireFestivalConfig();
+    const currentClock =
+      config.clockAt instanceof Date ? config.clockAt : new Date(config.clockAt);
 
-  if (nextClock.getTime() <= currentClock.getTime()) {
-    throw new AppError(
-      409,
-      'The festival clock can only move forward to a later date and time.',
-    );
-  }
+    if (nextClock.getTime() <= currentClock.getTime()) {
+      throw new AppError(
+        409,
+        'The festival clock can only move forward to a later date and time.',
+      );
+    }
 
-  const updated = await FestivalConfig.findByIdAndUpdate(
-    FESTIVAL_CONFIG_ID,
-    { $set: { clockAt: nextClock } },
-    { returnDocument: 'after', runValidators: true },
-  ).lean();
+    const updated = await FestivalConfig.findByIdAndUpdate(
+      FESTIVAL_CONFIG_ID,
+      { $set: { clockAt: nextClock } },
+      { returnDocument: 'after', runValidators: true },
+    ).lean();
 
-  return {
-    message: 'Festival clock advanced.',
-    festival: toFestivalDto({ ...updated, profileId }),
-  };
+    return {
+      message: 'Festival clock advanced.',
+      festival: toFestivalDto({ ...updated, profileId }),
+    };
+  });
 }
 
 export function parseAdminUsersQuery(rawQuery = {}) {

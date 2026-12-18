@@ -18,6 +18,7 @@ import {
   requiredText,
 } from '../lib/validation.js';
 import { toFestivalDto, toOrganizerEventDto } from './dto.js';
+import { withConstraintLock } from './constraintLock.js';
 import { requireFestivalConfig } from './festivalService.js';
 
 const EVENT_INPUT_FIELDS = [
@@ -177,7 +178,6 @@ export async function getOrganizerEvent(user, rawCode, profileId) {
 }
 
 export async function createOrganizerEvent(user, body) {
-  const festival = await requireFestivalConfig();
   const data = requireJsonObject(body);
 
   const code = parseCode(data.code);
@@ -188,220 +188,230 @@ export async function createOrganizerEvent(user, body) {
   const fee = parseFee(data.fee);
   const openingAt = parsePakistanDateTime(data.openingAt, 'Opening time');
   const closingAt = parsePakistanDateTime(data.closingAt, 'Closing time');
-  validateWindow(openingAt, closingAt, festival);
 
-  const duplicate = await Event.findOne({ code }).lean();
-  if (duplicate) {
-    throw new AppError(409, 'An event with this code already exists.');
-  }
+  return withConstraintLock(async () => {
+    const festival = await requireFestivalConfig();
+    validateWindow(openingAt, closingAt, festival);
 
-  let event;
-  try {
-    event = await Event.create({
-      code,
-      title,
-      description,
-      format,
-      capacity,
-      fee,
-      openingAt,
-      closingAt,
-      owner: user._id,
-      published: false,
-    });
-  } catch (error) {
-    if (error?.code === 11000) {
+    const duplicate = await Event.findOne({ code }).lean();
+    if (duplicate) {
       throw new AppError(409, 'An event with this code already exists.');
     }
-    throw error;
-  }
 
-  return {
-    message: 'Event saved as a draft.',
-    event: toOrganizerEventDto(event, festival.clockAt),
-  };
+    let event;
+    try {
+      event = await Event.create({
+        code,
+        title,
+        description,
+        format,
+        capacity,
+        fee,
+        openingAt,
+        closingAt,
+        owner: user._id,
+        published: false,
+      });
+    } catch (error) {
+      if (error?.code === 11000) {
+        throw new AppError(409, 'An event with this code already exists.');
+      }
+      throw error;
+    }
+
+    return {
+      message: 'Event saved as a draft.',
+      event: toOrganizerEventDto(event, festival.clockAt),
+    };
+  });
 }
 
 export async function updateOrganizerEvent(user, rawCode, body) {
-  const festival = await requireFestivalConfig();
   const data = requireJsonObject(body);
   const keys = Object.keys(data);
   if (keys.length === 0) {
     throw new AppError(400, 'Provide at least one field to update.');
   }
 
-  const event = await findOwnedEvent(user, rawCode, 'edit');
+  return withConstraintLock(async () => {
+    const festival = await requireFestivalConfig();
+    const event = await findOwnedEvent(user, rawCode, 'edit');
 
-  if (hasOwn(data, 'owner')) {
-    throw new AppError(400, 'Event ownership cannot be changed.');
-  }
-  if (hasOwn(data, 'published')) {
-    throw new AppError(400, 'Use Publish or Unpublish to change publication status.');
-  }
-  if (hasOwn(data, 'code')) {
-    if (typeof data.code !== 'string' || data.code.trim() !== event.code) {
-      throw new AppError(400, 'Event code cannot be changed.');
+    if (hasOwn(data, 'owner')) {
+      throw new AppError(400, 'Event ownership cannot be changed.');
     }
-  }
-
-  const provided = keys.filter((key) => key !== 'code');
-  if (provided.length === 0) {
-    throw new AppError(400, 'Provide at least one field to update.');
-  }
-  const unknown = provided.filter((key) => !EVENT_INPUT_FIELDS.includes(key));
-  if (unknown.length > 0) {
-    throw new AppError(400, `Unknown event field: ${unknown[0]}.`);
-  }
-
-  const existingOpeningAt =
-    event.openingAt instanceof Date ? event.openingAt : new Date(event.openingAt);
-  const existingClosingAt =
-    event.closingAt instanceof Date ? event.closingAt : new Date(event.closingAt);
-  const clock = new Date(festival.clockAt);
-  const hasOpened = clock.getTime() >= existingOpeningAt.getTime();
-
-  // After a published event opens (Open or Closed), only title and
-  // description remain editable. Drafts may always be rescheduled.
-  if (event.published && hasOpened) {
-    const restricted = provided.filter((key) => !['title', 'description'].includes(key));
-    if (restricted.length > 0) {
-      throw new AppError(
-        409,
-        'After a published event opens, only its title and description can be edited.',
-      );
+    if (hasOwn(data, 'published')) {
+      throw new AppError(400, 'Use Publish or Unpublish to change publication status.');
     }
-  }
+    if (hasOwn(data, 'code')) {
+      if (typeof data.code !== 'string' || data.code.trim() !== event.code) {
+        throw new AppError(400, 'Event code cannot be changed.');
+      }
+    }
 
-  const next = {
-    title: event.title,
-    description: event.description,
-    format: event.format,
-    capacity: event.capacity,
-    fee: event.fee,
-    openingAt: existingOpeningAt,
-    closingAt: existingClosingAt,
-  };
+    const provided = keys.filter((key) => key !== 'code');
+    if (provided.length === 0) {
+      throw new AppError(400, 'Provide at least one field to update.');
+    }
+    const unknown = provided.filter((key) => !EVENT_INPUT_FIELDS.includes(key));
+    if (unknown.length > 0) {
+      throw new AppError(400, `Unknown event field: ${unknown[0]}.`);
+    }
 
-  if (hasOwn(data, 'title')) {
-    next.title = requiredText(data.title, 'Title', { max: 200 });
-  }
-  if (hasOwn(data, 'description')) {
-    next.description = requiredText(data.description, 'Description', { max: 5000 });
-  }
-  if (hasOwn(data, 'format')) {
-    next.format = parseFormat(data.format);
-  }
-  if (hasOwn(data, 'capacity')) {
-    next.capacity = parseCapacity(data.capacity);
-  }
-  if (hasOwn(data, 'fee')) {
-    next.fee = parseFee(data.fee);
-  }
-  if (hasOwn(data, 'openingAt')) {
-    next.openingAt = parsePakistanDateTime(data.openingAt, 'Opening time');
-  }
-  if (hasOwn(data, 'closingAt')) {
-    next.closingAt = parsePakistanDateTime(data.closingAt, 'Closing time');
-  }
+    const existingOpeningAt =
+      event.openingAt instanceof Date ? event.openingAt : new Date(event.openingAt);
+    const existingClosingAt =
+      event.closingAt instanceof Date ? event.closingAt : new Date(event.closingAt);
+    const clock = new Date(festival.clockAt);
+    const hasOpened = clock.getTime() >= existingOpeningAt.getTime();
 
-  validateWindow(next.openingAt, next.closingAt, festival);
+    // After a published event opens (Open or Closed), only title and
+    // description remain editable. Drafts may always be rescheduled.
+    if (event.published && hasOpened) {
+      const restricted = provided.filter((key) => !['title', 'description'].includes(key));
+      if (restricted.length > 0) {
+        throw new AppError(
+          409,
+          'After a published event opens, only its title and description can be edited.',
+        );
+      }
+    }
 
-  const touchesWindow =
-    hasOwn(data, 'format') ||
-    hasOwn(data, 'fee') ||
-    hasOwn(data, 'openingAt') ||
-    hasOwn(data, 'closingAt');
+    const next = {
+      title: event.title,
+      description: event.description,
+      format: event.format,
+      capacity: event.capacity,
+      fee: event.fee,
+      openingAt: existingOpeningAt,
+      closingAt: existingClosingAt,
+    };
 
-  // Published records must remain within the assigned publication constraint
-  // after every edit. Drafts do not participate until published.
-  if (event.published && next.format === 'Competition' && touchesWindow) {
-    await assertCompetitionConstraint(next, event._id);
-  }
+    if (hasOwn(data, 'title')) {
+      next.title = requiredText(data.title, 'Title', { max: 200 });
+    }
+    if (hasOwn(data, 'description')) {
+      next.description = requiredText(data.description, 'Description', { max: 5000 });
+    }
+    if (hasOwn(data, 'format')) {
+      next.format = parseFormat(data.format);
+    }
+    if (hasOwn(data, 'capacity')) {
+      next.capacity = parseCapacity(data.capacity);
+    }
+    if (hasOwn(data, 'fee')) {
+      next.fee = parseFee(data.fee);
+    }
+    if (hasOwn(data, 'openingAt')) {
+      next.openingAt = parsePakistanDateTime(data.openingAt, 'Opening time');
+    }
+    if (hasOwn(data, 'closingAt')) {
+      next.closingAt = parsePakistanDateTime(data.closingAt, 'Closing time');
+    }
 
-  // Apply only after every validation passed, so a rejected edit never alters
-  // the stored record or any derived counts.
-  event.title = next.title;
-  event.description = next.description;
-  event.format = next.format;
-  event.capacity = next.capacity;
-  event.fee = next.fee;
-  event.openingAt = next.openingAt;
-  event.closingAt = next.closingAt;
-  await event.save();
+    validateWindow(next.openingAt, next.closingAt, festival);
 
-  return {
-    message: 'Event updated.',
-    event: toOrganizerEventDto(event, festival.clockAt),
-  };
+    const touchesWindow =
+      hasOwn(data, 'format') ||
+      hasOwn(data, 'fee') ||
+      hasOwn(data, 'openingAt') ||
+      hasOwn(data, 'closingAt');
+
+    // Published records must remain within the assigned publication constraint
+    // after every edit. Drafts do not participate until published.
+    if (event.published && next.format === 'Competition' && touchesWindow) {
+      await assertCompetitionConstraint(next, event._id);
+    }
+
+    // Apply only after every validation passed, so a rejected edit never alters
+    // the stored record or any derived counts.
+    event.title = next.title;
+    event.description = next.description;
+    event.format = next.format;
+    event.capacity = next.capacity;
+    event.fee = next.fee;
+    event.openingAt = next.openingAt;
+    event.closingAt = next.closingAt;
+    await event.save();
+
+    return {
+      message: 'Event updated.',
+      event: toOrganizerEventDto(event, festival.clockAt),
+    };
+  });
 }
 
 export async function publishOrganizerEvent(user, rawCode) {
-  const festival = await requireFestivalConfig();
-  const event = await findOwnedEvent(user, rawCode, 'publish');
+  return withConstraintLock(async () => {
+    const festival = await requireFestivalConfig();
+    const event = await findOwnedEvent(user, rawCode, 'publish');
 
-  if (event.published) {
-    throw new AppError(409, 'Event is already published.');
-  }
+    if (event.published) {
+      throw new AppError(409, 'Event is already published.');
+    }
 
-  const openingAt =
-    event.openingAt instanceof Date ? event.openingAt : new Date(event.openingAt);
-  const closingAt =
-    event.closingAt instanceof Date ? event.closingAt : new Date(event.closingAt);
-  if (new Date(festival.clockAt).getTime() >= openingAt.getTime()) {
-    throw new AppError(409, 'Events can only be published before their opening time.');
-  }
+    const openingAt =
+      event.openingAt instanceof Date ? event.openingAt : new Date(event.openingAt);
+    const closingAt =
+      event.closingAt instanceof Date ? event.closingAt : new Date(event.closingAt);
+    if (new Date(festival.clockAt).getTime() >= openingAt.getTime()) {
+      throw new AppError(409, 'Events can only be published before their opening time.');
+    }
 
-  // Defensive re-validation in case stored data or the festival changed.
-  validateWindow(openingAt, closingAt, festival);
+    // Defensive re-validation in case stored data or the festival changed.
+    validateWindow(openingAt, closingAt, festival);
 
-  if (event.format === 'Competition') {
-    await assertCompetitionConstraint(
-      {
-        format: event.format,
-        fee: event.fee,
-        openingAt,
-        closingAt,
-      },
-      event._id,
-    );
-  }
+    if (event.format === 'Competition') {
+      await assertCompetitionConstraint(
+        {
+          format: event.format,
+          fee: event.fee,
+          openingAt,
+          closingAt,
+        },
+        event._id,
+      );
+    }
 
-  event.published = true;
-  await event.save();
+    event.published = true;
+    await event.save();
 
-  // The first successful publication permanently locks the festival dates.
-  if (!festival.datesLocked) {
-    await FestivalConfig.updateOne(
-      { _id: FESTIVAL_CONFIG_ID, datesLocked: false },
-      { $set: { datesLocked: true } },
-    );
-  }
+    // The first successful publication permanently locks the festival dates.
+    if (!festival.datesLocked) {
+      await FestivalConfig.updateOne(
+        { _id: FESTIVAL_CONFIG_ID, datesLocked: false },
+        { $set: { datesLocked: true } },
+      );
+    }
 
-  return {
-    message: 'Event published.',
-    event: toOrganizerEventDto(event, festival.clockAt),
-  };
+    return {
+      message: 'Event published.',
+      event: toOrganizerEventDto(event, festival.clockAt),
+    };
+  });
 }
 
 export async function unpublishOrganizerEvent(user, rawCode) {
-  const festival = await requireFestivalConfig();
-  const event = await findOwnedEvent(user, rawCode, 'unpublish');
+  return withConstraintLock(async () => {
+    const festival = await requireFestivalConfig();
+    const event = await findOwnedEvent(user, rawCode, 'unpublish');
 
-  if (!event.published) {
-    throw new AppError(409, 'Event is already a draft.');
-  }
+    if (!event.published) {
+      throw new AppError(409, 'Event is already a draft.');
+    }
 
-  const openingAt =
-    event.openingAt instanceof Date ? event.openingAt : new Date(event.openingAt);
-  if (new Date(festival.clockAt).getTime() >= openingAt.getTime()) {
-    throw new AppError(409, 'Events can only be unpublished before their opening time.');
-  }
+    const openingAt =
+      event.openingAt instanceof Date ? event.openingAt : new Date(event.openingAt);
+    if (new Date(festival.clockAt).getTime() >= openingAt.getTime()) {
+      throw new AppError(409, 'Events can only be unpublished before their opening time.');
+    }
 
-  event.published = false;
-  await event.save();
+    event.published = false;
+    await event.save();
 
-  return {
-    message: 'Event unpublished.',
-    event: toOrganizerEventDto(event, festival.clockAt),
-  };
+    return {
+      message: 'Event unpublished.',
+      event: toOrganizerEventDto(event, festival.clockAt),
+    };
+  });
 }

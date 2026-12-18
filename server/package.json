@@ -10,7 +10,7 @@
     "seed": "node src/seed/seed.js",
     "test": "node --test",
     "test:unit": "node --test src/lib/time.test.js src/lib/eventRules.test.js",
-    "test:api": "node --test src/test/api.test.js src/test/task1.test.js"
+    "test:api": "node --test src/test/api.test.js src/test/task1.test.js src/test/edgecases.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

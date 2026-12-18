@@ -248,12 +248,14 @@ Event DTOs include ISO instants (`openingAt`, `closingAt`), PKT display labels (
 ## 6. Tests
 
 ```bash
-npm test            # unit + API tests (currently 33 tests)
+npm test            # unit + API + edge-case tests (currently 57 tests)
 npm run test:unit   # time parsing/formatting and event-rule unit tests
-npm run test:api    # API integration suites (core + Task 1 role/rule suites)
+npm run test:api    # API integration suites (core + Task 1 + edge-case suites)
 ```
 
-Coverage includes: PKT parsing/formatting, minute precision, three-day calendar boundaries, state transitions, Home deadlines, catalog ordering/search/filter/sort/pagination, draft privacy, public participant-only registration and cross-role email uniqueness, sessions/sign-out cookie replay, profile edit limits, organizer ownership/search/create/edit/publish/unpublish, post-opening restrictions, same-fee competition overlap sweep (including touching endpoints, workshops exempt, unpublish releasing slot, rejected edits preserving data/counts), admin totals/user creation/search/filter, judge identity and privilege denial, admin festival date validation and permanent date lock on first publication, and forward-only clock advancement across boundaries.
+Coverage includes: PKT parsing/formatting, minute precision, three-day calendar boundaries, state transitions, Home deadlines, catalog ordering/search/filter/sort/pagination, draft privacy, public participant-only registration and cross-role email uniqueness, sessions/sign-out cookie replay, profile edit limits, organizer ownership/search/create/edit/publish/unpublish, post-opening restrictions, same-fee competition overlap sweep (including touching endpoints, workshops exempt, unpublish releasing slot, rejected edits preserving data/counts), concurrent publish races, admin totals/user creation/search/filter, judge identity and privilege denial, admin festival date validation and permanent date lock on first publication, forward-only clock advancement across boundaries, malformed/oversized requests, security headers and forbidden-route checks.
+
+Constraint-sensitive writes (event creation/edit/publish/unpublish, festival settings and date lock, clock advances) are serialized with a short-lived database-backed `ConstraintLock`, so concurrent publishes cannot exceed the two-window limit and concurrent clock changes stay monotonic even when requests land on different server instances.
 
 ---
 
@@ -317,14 +319,15 @@ Commit only `.env.example` with placeholders.
 │       ├── config.js            # environment configuration
 │       ├── db.js                # Mongoose connection helpers
 │       ├── lib/                 # errors, time (PKT), validation, event rules (+ unit tests)
-│       ├── models/              # User, FestivalConfig, Event
+│       ├── models/              # User, FestivalConfig, Event, ConstraintLock
 │       ├── middleware/          # session user loading, requireRole
 │       ├── routes/              # festival, events, auth, participant, profile,
 │       │                        # organizer, admin, judge
 │       ├── services/            # DTOs, festival/home, event catalog/details,
-│       │                        # organizer rules, admin/users, password hashing
+│       │                        # organizer rules, admin/users, password hashing,
+│       │                        # constraint lock
 │       ├── seed/seed.js         # idempotent seed script
-│       └── test/                # api.test.js + task1.test.js
+│       └── test/                # api.test.js + task1.test.js + edgecases.test.js
 └── client/
     ├── index.html
     ├── vite.config.js
