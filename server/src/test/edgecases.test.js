@@ -859,7 +859,12 @@ test('concurrent clock advances stay monotonic and the shared lock is always rel
     admin.post('/api/admin/clock').send({ clockAt: '2026-12-21T10:00' }),
     admin.post('/api/admin/clock').send({ clockAt: '2026-12-20T10:05' }),
   ]);
-  assert.deepEqual([first.status, second.status].sort(), [200, 409]);
+  // Whichever request takes the lock first wins. If the later time lands
+  // first, the earlier time is a backwards move and is rejected (200 + 409);
+  // if the earlier time lands first, both are valid forward moves (200 + 200).
+  // Either way the clock must end on the later time.
+  assert.equal(first.status, 200);
+  assert.ok([200, 409].includes(second.status), `unexpected status ${second.status}`);
   const festival = await request(app).get('/api/festival').expect(200);
   assert.equal(festival.body.festival.clockLocal, '2026-12-21T10:00');
   assert.equal(await ConstraintLock.countDocuments({}), 0);

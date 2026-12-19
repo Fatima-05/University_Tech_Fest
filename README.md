@@ -22,7 +22,7 @@ The following seeded accounts are provided for instructors and reviewers to test
 | Administrator | Festival Administrator | `admin@festival.local` | `Admin@UTFP12!` |
 | Judge | Festival Judge | `judge@festival.local` | `Judge@UTFP12!` |
 
-The two organizers own different seeded events, so ownership isolation can be tested by signing in as each one. These are dedicated demo accounts for this assignment deployment only — do not reuse these passwords for personal or real accounts. After grading, rotate or remove these accounts if the app remains online.
+The two organizers own different seeded events, so ownership isolation can be tested by signing in as each one. These are dedicated demo accounts for this assignment deployment only — do not reuse these passwords for personal or real accounts. After grading, rotate or remove these accounts if the app remains online. Additional participants for team tests (3–5 members) can be created on the Register page.
 
 ---
 
@@ -117,7 +117,7 @@ Then open http://localhost:5000. Express serves the built SPA and falls back to 
 | `npm run seed` | Seed/update users, festival configuration and events |
 | `npm test` | Run all unit and API tests |
 | `npm run test:unit` | Fast unit tests for time and event rules |
-| `npm run test:api` | API integration tests (`api.test.js`, `task1.test.js`, `edgecases.test.js`, `task2.test.js`) against an in-memory MongoDB |
+| `npm run test:api` | API integration tests (`api.test.js`, `task1.test.js`, `edgecases.test.js`, `task2.test.js`, `task2-edgecases.test.js`) against an in-memory MongoDB |
 
 `npm run test:api` uses `mongodb-memory-server`, cached in the user profile after first use. The repository's `.npmrc` sets `ignore-scripts=true` so this dev-only binary is never downloaded during `npm install` or hosting builds.
 
@@ -234,7 +234,7 @@ Access control is enforced on the server for every request; client route guards 
 - **Captaincy and leaving.** The captain may transfer captaincy to an accepted member while the roster is unlocked. A captain with other accepted members must transfer captaincy before leaving; a solo captain leaving disbands the team. A non-captain member may leave while unlocked.
 - **Team submission.** Only the captain may submit the team entry, with all 3–5 accepted members together, while the competition is open. If the event is full the team joins the waiting list; otherwise it is confirmed unless a member already has 5 confirmed entries. Either outcome locks the team.
 - **Withdrawals.** Before registration closes, an active entry may be withdrawn by the workshop entrant, the captain recorded on the team entry, or the event owner through the owner-only entries endpoint. The owner must provide a reason; participant/captain reasons are optional. A confirmed withdrawal releases the place and allowance; a waiting withdrawal does not release a place. Withdrawal unlocks the team. A repeated withdrawal returns a conflict and has no effect.
-- **Festival clock expiry.** All registration actions use the stored festival clock, not wall time. When an administrator advances the clock, every closing time crossed (`closingAt <= nextClock`) expires outstanding invitations and waiting entries for those events, unlocks teams waiting on them, records expiry notices, and leaves confirmed entries standing. A later clock advance does not duplicate notices.
+- **Festival clock expiry.** All registration actions use the stored festival clock, not wall time. When an administrator advances the clock, every closing time crossed (`closingAt <= nextClock`) expires outstanding invitations and waiting entries for those events, unlocks teams waiting on them, records expiry notices, and leaves confirmed entries standing. Expiries caused by a clock advance are dated at the closing time that was crossed, not at the new clock value. A later clock advance does not duplicate notices.
 - **Invitations.** Invitation records distinguish invitations **received** and **sent** and retain competition, team, sender, recipient, timestamps and outcome, including decline, captain revocation and expiry.
 - **Notices.** One dated notice is created per recipient per change covering entry confirmed/waitlisted (initial decision), promotion from the waiting list, withdrawal with reason, waiting-list expiry, invitation received/revoked/expired (to invitee), and invitation accepted/declined (to captain). Notices identify the event, action and team/entry where applicable. Rejected or repeated actions create no notices, and captaincy transfer or ordinary leave generates no notice. Participants can mark notices read individually or all at once; read state and unread counts are stored per account and persist across sessions.
 - **Persistence and concurrency.** Task 2 adds `Entry`, `Team`, `Invitation` and `Notice` models and `Event.queueSeq`, with unique indexes enforcing one active entry per event/participant, one team per competition/participant, and one pending invitation per team/recipient. Registration, team, withdrawal, settlement and clock-expiry mutations are serialized through the shared database-backed constraint lock so concurrent requests cannot overbook, double-promote or diverge from the festival clock.
@@ -306,14 +306,16 @@ Event DTOs include ISO instants (`openingAt`, `closingAt`), PKT display labels (
 ## 6. Tests
 
 ```bash
-npm test            # unit + API + edge-case + Task 2 tests (currently 70 tests)
+npm test            # unit + API + edge-case + Task 2 tests (currently 81 tests)
 npm run test:unit   # time parsing/formatting and event-rule unit tests
-npm run test:api    # API integration suites (core + Task 1 + edge-case + Task 2 suites)
+npm run test:api    # API integration suites (core + Task 1 + edge-case + Task 2 + Task 2 edge-case suites)
 ```
 
 Coverage includes: PKT parsing/formatting, minute precision, three-day calendar boundaries, state transitions, Home deadlines, catalog ordering/search/filter/sort/pagination, draft privacy, public participant-only registration and cross-role email uniqueness, sessions/sign-out cookie replay, profile edit limits, organizer ownership/search/create/edit/publish/unpublish, post-opening restrictions, same-fee competition overlap sweep (including touching endpoints, workshops exempt, unpublish releasing slot, rejected edits preserving data/counts), concurrent publish races, admin totals/user creation/search/filter, judge identity and privilege denial, admin festival date validation and permanent date lock on first publication, forward-only clock advancement across boundaries, malformed/oversized requests, security headers and forbidden-route checks.
 
 Task 2 coverage (`server/src/test/task2.test.js`, 13 API tests) adds end-to-end workshop/team registration and withdrawal, five-entry allowance and blocked waiting claims, C/B/A priority with same-minute sequencing, team formation/invitation/captaincy/roster locking, invitation outcomes and late acceptance after leaving another team, all-open-event settlement order, clock-advance expiry of waiting entries and invitations at and across closing instants (with idempotent later advances), notice read persistence and unread isolation, role guards on every Task 2 endpoint, and concurrent registrations/team submissions serialized by the shared lock.
+
+Extra Task 2 edge cases (`server/src/test/task2-edgecases.test.js`, 9 API tests) cover settlement ties on closing time by event code as text, blocked claims keeping their place while a new applicant takes the vacancy, rejected requests leaving every record unchanged, owner withdrawal rules, invitation edge cases, captaincy and roster locking, several closings crossed in one clock advance (expiry dated at each closing time), fresh entries losing old priority, and notice read state across sessions.
 
 Constraint-sensitive writes (event creation/edit/publish/unpublish, festival settings and date lock, clock advances) are serialized with a short-lived database-backed `ConstraintLock`, so concurrent publishes cannot exceed the two-window limit and concurrent clock changes stay monotonic even when requests land on different server instances.
 
@@ -390,7 +392,7 @@ Commit only `.env.example` with placeholders; never copy actual `.env` values or
 │       │                         # organizer rules, admin/users, password hashing,
 │       │                         # constraint lock, registration, teams, notices
 │       ├── seed/seed.js         # idempotent seed script
-│       └── test/                # api + task1 + edgecases + task2 API tests
+│       └── test/                # api + task1 + edgecases + task2 + task2-edgecases API tests
 └── client/
     ├── index.html
     ├── vite.config.js
